@@ -11,8 +11,7 @@ export default function Header() {
     const sections = [
       { id: "hero-section", visible: false },
       { id: "solutions", visible: true },
-      { id: "transformation-section", visible: false },
-      { id: "method-section", visible: true },
+      { id: "method-section", visible: false },
       { id: "showcase-section", visible: false },
       { id: "footer-section", visible: true },
     ];

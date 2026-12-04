@@ -149,7 +149,7 @@ export default function Method() {
   }, []);
 
   return (
-    <section ref={containerRef} className="w-full bg-transparent relative border-t border-white/5">
+    <section id="method-section" ref={containerRef} className="w-full bg-transparent relative border-t border-white/5">
       {/* 
         Scroll Track: 
         Height determines pinning duration. 4 cards = 400vh.
