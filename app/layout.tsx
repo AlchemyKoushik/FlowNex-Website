@@ -7,13 +7,9 @@ import SmoothScroll from "@/components/SmoothScroll";
 
 const rokiest = localFont({
   src: [
-    { path: "./fonts/rokiest/Rokiest-Regular.otf", weight: "400", style: "normal" },
-    { path: "./fonts/rokiest/Rokiest-Medium.otf", weight: "500", style: "normal" },
-    { path: "./fonts/rokiest/Rokiest-Semibold.otf", weight: "600", style: "normal" },
-    { path: "./fonts/rokiest/Rokiest-Bold.otf", weight: "700", style: "normal" },
-    { path: "./fonts/rokiest/Rokiest-Extrabold.otf", weight: "800", style: "normal" },
-    { path: "./fonts/rokiest/Rokiest-Black.otf", weight: "900", style: "normal" },
-    { path: "./fonts/rokiest/Rokiest-Extrablack.otf", weight: "950", style: "normal" },
+    // Only the weights used on the site (font-extrabold, font-[950]); WOFF2 = same glyphs, smaller files.
+    { path: "./fonts/rokiest/Rokiest-Extrabold.woff2", weight: "800", style: "normal" },
+    { path: "./fonts/rokiest/Rokiest-Extrablack.woff2", weight: "950", style: "normal" },
   ],
   variable: "--font-rokiest",
   display: "block",
