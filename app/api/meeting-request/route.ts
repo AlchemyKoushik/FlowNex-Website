@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { MeetingRequestServiceError, processMeetingRequest } from "@/lib/flow/meeting-service";
+import { clientIp, rateLimit } from "@/lib/flow/rate-limit";
 import { validateMeetingFormData, ValidationError } from "@/lib/flow/validation";
 import type { MeetingRequestErrorResponse } from "@/lib/flow/types";
 
@@ -24,7 +25,23 @@ export async function POST(request: Request) {
       });
     }
 
+    if (!rateLimit(`meeting:${clientIp(request)}`, 5, 60 * 60_000)) {
+      return errorResponse(429, {
+        success: false,
+        error: "rate_limited",
+        message: "Too many booking attempts. Please try again later or email team@flownex-solutions.com.",
+      });
+    }
+
     const formData = await request.formData();
+
+    // Honeypot: real visitors never see or fill the "website" field; bots usually do.
+    const honeypot = formData.get("website");
+    if (typeof honeypot === "string" && honeypot.trim() !== "") {
+      console.warn("[FlowNex meeting-request] honeypot triggered", { ip: clientIp(request) });
+      return NextResponse.json({ success: true, leadId: "FN-0000-000000", status: "RECEIVED", message: "Request received." });
+    }
+
     const validated = validateMeetingFormData(formData);
     const response = await processMeetingRequest(validated);
 

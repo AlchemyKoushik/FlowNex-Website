@@ -1,0 +1,330 @@
+# FlowNex Workspace - Nextcloud stack
+# Deployed as a Coolify "Docker Compose" service: project "FlowNex Workspace", environment "production".
+#
+# NO SECRETS IN THIS FILE.
+#   SERVICE_USER_* / SERVICE_PASSWORD_* are generated once by Coolify and stored in Coolify's env settings.
+#   The public domain is assigned to the "nextcloud" service in Coolify (workspace.flownex-solutions.com).
+#
+# Networking: Coolify puts this stack on its own bridge network. Only "nextcloud" is routed by Traefik.
+#             No host ports are published.
+# Backups:    "backup" agent + nightly job in the "cron" container. See documentation/BACKUP_AND_RECOVERY.md.
+
+services:
+  nextcloud:
+    image: nextcloud:35.0.3-apache
+    restart: unless-stopped
+    environment:
+      - SERVICE_URL_NEXTCLOUD_80
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=${SERVICE_USER_POSTGRES}
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - REDIS_HOST=redis
+      - REDIS_HOST_PASSWORD=${SERVICE_PASSWORD_REDIS}
+      - NEXTCLOUD_ADMIN_USER=${NEXTCLOUD_ADMIN_USER:-flownexadmin}
+      - NEXTCLOUD_ADMIN_PASSWORD=${SERVICE_PASSWORD_NCADMIN}
+      - NEXTCLOUD_TRUSTED_DOMAINS=workspace.flownex-solutions.com
+      - TRUSTED_PROXIES=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+      - OVERWRITEPROTOCOL=https
+      - OVERWRITECLIURL=https://workspace.flownex-solutions.com
+      - APACHE_DISABLE_REWRITE_IP=1
+      - PHP_MEMORY_LIMIT=512M
+      - PHP_UPLOAD_LIMIT=10G
+      - TZ=UTC
+    volumes:
+      - nextcloud-html:/var/www/html
+      - nextcloud-data:/var/www/html/data
+    labels:
+      # Traefik middlewares for HSTS and https CalDAV/CardDAV discovery redirects.
+      # Coolify appends middlewares declared here to its generated HTTPS router for this service.
+      - traefik.http.middlewares.flownex-nc-hsts.headers.stsSeconds=15552000
+      - traefik.http.middlewares.flownex-nc-wellknown.redirectregex.regex=^https://([^/]+)/\.well-known/(cal|card)dav
+      - traefik.http.middlewares.flownex-nc-wellknown.redirectregex.replacement=https://${1}/remote.php/dav/
+      - traefik.http.middlewares.flownex-nc-wellknown.redirectregex.permanent=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/status.php || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    mem_limit: 1536m
+    cpus: 1.5
+
+  cron:
+    # Runs Nextcloud background jobs (/cron.sh = busybox crond) plus FlowNex housekeeping:
+    #  - on start: waits for Nextcloud, applies FlowNex system settings (idempotent), runs
+    #    one-time maintenance (indices, mimetype repair) once per marker version, installs the
+    #    FlowNex app set once (marker v2), applies Gmail system-mail settings if SMTP_USER/SMTP_PASSWORD are set (each start; one test per address),
+    #    enforces 2FA once (marker v3), installs Nextcloud Talk once (marker v5), and takes an initial backup once.
+    #  - nightly 20:30 UTC (02:00 IST): consistent backup (maintenance mode on -> backup agent -> off).
+    image: nextcloud:35.0.3-apache
+    restart: unless-stopped
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        C=/flownex-control
+        chown www-data:www-data $$C
+        touch $$C/backup-history.log
+        chown www-data:www-data $$C/backup-history.log
+        cat > /usr/local/bin/flownex-backup.sh <<'EOF'
+        #!/bin/sh
+        # Runs as www-data. Consistent backup: maintenance on -> agent dump/archive -> maintenance off.
+        C=/flownex-control
+        OCC="php /var/www/html/occ"
+        log() { echo "[flownex-backup] $$(date -u +%Y-%m-%dT%H:%M:%SZ) $$*"; }
+        rm -f $$C/done
+        $$OCC maintenance:mode --on || { log "ERROR could not enable maintenance mode"; exit 1; }
+        trap '$$OCC maintenance:mode --off' EXIT
+        touch $$C/request
+        i=0
+        while [ ! -f $$C/done ] && [ $$i -lt 330 ]; do sleep 10; i=$$((i+1)); done
+        if [ -f $$C/done ]; then
+          log "$$(cat $$C/done)"
+          grep -q '^OK' $$C/done
+        else
+          rm -f $$C/request
+          log "ERROR timeout waiting for backup agent"
+          exit 1
+        fi
+        EOF
+        chmod 755 /usr/local/bin/flownex-backup.sh
+        CT=/var/spool/cron/crontabs/www-data
+        grep -q flownex-backup $$CT || echo '30 20 * * * /usr/local/bin/flownex-backup.sh >> /flownex-control/backup-history.log 2>&1' >> $$CT
+        (
+          set +e
+          occ() { runuser -u www-data -- php /var/www/html/occ "$$@"; }
+          until occ status --output=json 2>/dev/null | grep -q '"installed":true' \
+            && occ status --output=json 2>/dev/null | grep -q '"needsDbUpgrade":false'; do sleep 15; done
+          echo "[flownex] applying settings"
+          occ background:cron
+          occ config:system:set maintenance_window_start --type=integer --value=21
+          occ config:system:set default_phone_region --value=IN
+          occ db:add-missing-indices
+          if [ ! -f $$C/.flownex-maintenance-v1 ]; then
+            echo "[flownex] one-time maintenance v1"
+            occ db:add-missing-indices && occ maintenance:repair --include-expensive \
+              && occ app:disable app_api && touch $$C/.flownex-maintenance-v1
+          fi
+          if [ ! -f $$C/.flownex-apps-v2 ]; then
+            echo "[flownex] one-time app install v2"
+            ok=1
+            for a in calendar contacts mail deck notes tasks twofactor_totp; do
+              if occ app:list --output=json | grep -q "\"$$a\":"; then
+                occ app:enable $$a || ok=0
+              else
+                occ app:install $$a || ok=0
+              fi
+            done
+            [ $$ok -eq 1 ] && touch $$C/.flownex-apps-v2
+            occ app:list | grep -E '^  - (calendar|contacts|mail|deck|notes|tasks|twofactor_totp):'
+          fi
+          if [ -n "$${SMTP_USER:-}" ] && [ -n "$${SMTP_PASSWORD:-}" ]; then
+            # Gmail account + Google app password (spaces in the app password are ignored)
+            P=$$(printf %s "$$SMTP_PASSWORD" | tr -d ' ')
+            echo "[flownex] system mail via smtp.gmail.com"
+            occ config:system:set mail_smtpmode --value=smtp
+            occ config:system:set mail_smtphost --value=smtp.gmail.com
+            occ config:system:set mail_smtpport --type=integer --value=465
+            occ config:system:set mail_smtpsecure --value=ssl
+            occ config:system:set mail_smtpauth --type=boolean --value=true
+            occ config:system:set mail_smtpname --value="$$SMTP_USER"
+            occ config:system:set mail_from_address --value="$${SMTP_USER%@*}"
+            occ config:system:set mail_domain --value="$${SMTP_USER#*@}"
+            occ config:system:set mail_smtppassword --value="$$P" > /dev/null \
+              && echo "mail_smtppassword set (hidden)"
+            if [ "$$(cat $$C/.flownex-smtp-tested 2>/dev/null)" != "$$SMTP_USER" ]; then
+              N=$$(mktemp) M=$$(mktemp)
+              chmod 600 $$N
+              printf 'machine smtp.gmail.com login %s password %s\n' "$$SMTP_USER" "$$P" > $$N
+              printf 'From: FlowNex Workspace <%s>\r\nTo: %s\r\nSubject: FlowNex Workspace SMTP test\r\n\r\nSent by the FlowNex cron container to verify system mail.\r\n' "$$SMTP_USER" "$$SMTP_USER" > $$M
+              if curl -sS --ssl-reqd --url smtps://smtp.gmail.com:465 --netrc-file $$N \
+                  --mail-from "$$SMTP_USER" --mail-rcpt "$$SMTP_USER" -T $$M; then
+                echo "[flownex] SMTP test OK" && echo "$$SMTP_USER" > $$C/.flownex-smtp-tested
+              else
+                echo "[flownex] SMTP test FAILED"
+              fi
+              rm -f $$N $$M
+            fi
+          else
+            echo "[flownex] system mail off (set SMTP_USER and SMTP_PASSWORD in Coolify to enable)"
+            for k in mail_smtpmode mail_smtphost mail_smtpport mail_smtpsecure mail_smtpauth \
+                mail_smtpname mail_smtppassword mail_from_address mail_domain; do
+              occ config:system:delete $$k > /dev/null
+            done
+          fi
+          if [ ! -f $$C/.flownex-security-v3 ]; then
+            echo "[flownex] one-time security v3"
+            occ twofactorauth:enforce --on && touch $$C/.flownex-security-v3
+            occ setupchecks
+          fi
+          if [ ! -f $$C/.flownex-svc-v4 ]; then
+            # Automation accounts (uid or display name containing "automation") skip enforced 2FA.
+            echo "[flownex] one-time service accounts v4"
+            occ group:add service-accounts
+            occ user:list --output=json | tr ',' '\n' | grep -i automation \
+              | sed 's/^[{ ]*"\([^"]*\)".*/\1/' | while read -r u; do
+                occ group:adduser service-accounts "$$u" && echo "added $$u to service-accounts"
+              done
+            occ twofactorauth:enforce --on --exclude=service-accounts && touch $$C/.flownex-svc-v4
+          fi
+          if [ ! -f $$C/.flownex-talk-v5 ]; then
+            # Nextcloud Talk: video calls for website-booked meetings (guests join by public link).
+            echo "[flownex] one-time Talk install v5"
+            if occ app:list --output=json | grep -q '"spreed":'; then
+              occ app:enable spreed && touch $$C/.flownex-talk-v5
+            else
+              occ app:install spreed && touch $$C/.flownex-talk-v5
+            fi
+            occ app:list | grep -E '^  - spreed:'
+          fi
+          if [ -n "$${FLOWNEX_AUTOMATION_PASSWORD:-}" ]; then
+            # Keep flownex-automation's login in sync with Coolify env (applied only when the value changes).
+            H=$$(printf %s "$$FLOWNEX_AUTOMATION_PASSWORD" | sha256sum | cut -d' ' -f1)
+            if [ "$$(cat $$C/.flownex-automation-pw 2>/dev/null)" != "$$H" ]; then
+              echo "[flownex] setting flownex-automation password from Coolify env"
+              export OC_PASS="$$FLOWNEX_AUTOMATION_PASSWORD"
+              occ user:resetpassword --password-from-env flownex-automation && echo "$$H" > $$C/.flownex-automation-pw
+              unset OC_PASS
+              N=$$(mktemp)
+              chmod 600 $$N
+              printf 'machine workspace.flownex-solutions.com login flownex-automation password %s\n' "$$FLOWNEX_AUTOMATION_PASSWORD" > $$N
+              code=$$(curl -s -o /dev/null -w '%{http_code}' --netrc-file $$N -X PROPFIND -H 'Depth: 0' \
+                https://workspace.flownex-solutions.com/remote.php/dav/files/flownex-automation/)
+              rm -f $$N
+              echo "[flownex] WebDAV login test as flownex-automation: HTTP $$code (207 = OK)"
+            fi
+          fi
+          echo "[flownex] 2FA state:"; occ twofactorauth:enforce
+          echo "[flownex] users:"; occ user:list
+          echo "[flownex] last backups:"; tail -n 3 $$C/backup-history.log
+          if [ ! -f $$C/.flownex-initial-backup ]; then
+            echo "[flownex] initial backup"
+            runuser -u www-data -- /usr/local/bin/flownex-backup.sh >> $$C/backup-history.log 2>&1 \
+              && touch $$C/.flownex-initial-backup
+            tail -n 1 $$C/backup-history.log
+          fi
+          echo "[flownex] housekeeping done"
+        ) &
+        exec /cron.sh
+    environment:
+      - TZ=UTC
+      # Optional system mail, set in Coolify env (never in Git): Gmail address + Google app password
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      # Nextcloud login of the service account flownex-automation (same value in the flownex-n8n stack)
+      - FLOWNEX_AUTOMATION_PASSWORD=${FLOWNEX_AUTOMATION_PASSWORD:-}
+    volumes:
+      - nextcloud-html:/var/www/html
+      - nextcloud-data:/var/www/html/data
+      - backup-control:/flownex-control
+    depends_on:
+      - nextcloud
+    exclude_from_hc: true
+    mem_limit: 512m
+    cpus: 0.5
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=${SERVICE_USER_POSTGRES}
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+    cpus: 1.0
+
+  redis:
+    # Cache + file locking only; no persistence needed.
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${SERVICE_PASSWORD_REDIS}
+      - --maxmemory
+      - 192mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    environment:
+      - REDISCLI_AUTH=${SERVICE_PASSWORD_REDIS}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    cpus: 0.25
+
+  backup:
+    # Backup agent. Idle until the nightly job in the cron container
+    # enables maintenance mode and drops /control/request. Then it writes a consistent set to
+    # /data/flownex-backups/<UTC timestamp>/ on the host, keeps the 7 newest good sets, and
+    # reports OK/FAILED in /control/done. Nextcloud volumes are mounted read-only.
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - PGHOST=postgres
+      - PGDATABASE=nextcloud
+      - PGUSER=${SERVICE_USER_POSTGRES}
+      - PGPASSWORD=${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - nextcloud-html:/src/html:ro
+      - nextcloud-data:/src/data:ro
+      - backup-control:/control
+      - /data/flownex-backups:/backups
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -u
+        chmod 700 /backups
+        echo "flownex backup agent ready"
+        while true; do
+          if [ -f /control/request ]; then
+            rm -f /control/request /control/done
+            ts=$$(date -u +%Y%m%dT%H%M%SZ)
+            tmp=/backups/$$ts.partial
+            if mkdir -p $$tmp \
+              && pg_dump -Fc -f $$tmp/nextcloud-db.dump \
+              && pg_restore --list $$tmp/nextcloud-db.dump > /dev/null \
+              && tar -C /src/html -czf $$tmp/nextcloud-config-apps.tar.gz config custom_apps themes \
+              && tar -C /src/data -czf $$tmp/nextcloud-data.tar.gz . \
+              && (cd $$tmp && sha256sum nextcloud-db.dump nextcloud-config-apps.tar.gz nextcloud-data.tar.gz > SHA256SUMS) \
+              && mv $$tmp /backups/$$ts; then
+              ls -1d /backups/2*Z | sort -r | tail -n +8 | xargs -r rm -rf
+              echo "OK $$ts $$(du -sh /backups/$$ts | cut -f1)" > /control/done
+            else
+              rm -rf $$tmp
+              echo "FAILED $$ts" > /control/done
+            fi
+            echo "backup: $$(cat /control/done)"
+          fi
+          sleep 10
+        done
+    depends_on:
+      - postgres
+    exclude_from_hc: true
+    mem_limit: 256m
+    cpus: 0.5
+
+volumes:
+  nextcloud-html:
+  nextcloud-data:
+  postgres-data:
+  backup-control:

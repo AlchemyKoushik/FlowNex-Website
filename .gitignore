@@ -6,3 +6,6 @@ Saved (via Browser)/
 .data/
 .DS_Store
 Thumbs.db
+
+# Local secrets (never commit)
+.env*.local

@@ -4,7 +4,15 @@ import React, { useState, useRef, useEffect } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Mic, Square, Play, Trash2, Check, ArrowRight, Loader2, Pause, Clock, AlertCircle } from 'lucide-react';
-import { submitMeetingRequest, MeetingRequestPayload, checkAvailability } from '@/lib/api';
+import { submitMeetingRequest, MeetingRequestPayload, checkAvailability, AlternativeSlot } from '@/lib/api';
+
+const hostsLabel = (hosts: string[]) => hosts.join(' & ');
+
+function listTimezones(current: string): string[] {
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+  const zones = intl.supportedValuesOf ? intl.supportedValuesOf('timeZone') : [];
+  return zones.includes(current) ? zones : [current, ...zones];
+}
 
 export default function ScheduleForm() {
   // Form State
@@ -15,14 +23,15 @@ export default function ScheduleForm() {
     preferredTime: '',
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     problem: '',
-    urgency: '',
+    website: '',
   });
-  const [improvementAreas, setImprovementAreas] = useState<string[]>([]);
-  
+
   // Availability State
   const [availabilityStatus, setAvailabilityStatus] = useState<'idle' | 'checking' | 'available' | 'unavailable'>('idle');
-  const [alternatives, setAlternatives] = useState<string[]>([]);
-  const [confirmedTime, setConfirmedTime] = useState<{ date: string; time: string } | null>(null);
+  const [alternatives, setAlternatives] = useState<AlternativeSlot[]>([]);
+  const [freeHosts, setFreeHosts] = useState<string[]>([]);
+  const [confirmedTime, setConfirmedTime] = useState<{ date: string; time: string; timezone: string } | null>(null);
+  const [timezones] = useState(() => listTimezones(Intl.DateTimeFormat().resolvedOptions().timeZone));
 
   // Voice Recording State
   const [isRecording, setIsRecording] = useState(false);
@@ -84,34 +93,36 @@ export default function ScheduleForm() {
     }
   };
 
-  const toggleImprovementArea = (area: string) => {
-    setImprovementAreas(prev => 
-      prev.includes(area) ? prev.filter(a => a !== area) : [...prev, area]
-    );
-  };
-
   // Availability Check
   const isTimeValid = formData.preferredDate && formData.preferredTime && formData.timezone;
   
   const handleCheckAvailability = async () => {
     if (!isTimeValid) return;
     setAvailabilityStatus('checking');
+    setErrorMsg(null);
     try {
       const response = await checkAvailability({
         date: formData.preferredDate,
         time: formData.preferredTime,
         timezone: formData.timezone
       });
+      if (!response.success) {
+        setAvailabilityStatus('idle');
+        setErrorMsg(response.message || "We couldn't check availability right now. Please try again.");
+        return;
+      }
       if (response.available) {
         setAvailabilityStatus('available');
-        setConfirmedTime({ date: formData.preferredDate, time: formData.preferredTime });
+        setFreeHosts(response.hosts || []);
+        setConfirmedTime({ date: formData.preferredDate, time: formData.preferredTime, timezone: formData.timezone });
       } else {
         setAvailabilityStatus('unavailable');
-        setAlternatives(response.alternatives || []);
+        setAlternatives(response.alternativeDetails || []);
         setConfirmedTime(null);
       }
-    } catch (e) {
+    } catch {
       setAvailabilityStatus('idle');
+      setErrorMsg("We couldn't check availability right now. Please try again.");
     }
   };
 
@@ -205,6 +216,7 @@ export default function ScheduleForm() {
     confirmedTime && 
     formData.preferredDate === confirmedTime.date && 
     formData.preferredTime === confirmedTime.time &&
+    formData.timezone === confirmedTime.timezone &&
     (formData.problem.trim() !== '' || audioBlob !== null)
   );
 
@@ -217,7 +229,6 @@ export default function ScheduleForm() {
     try {
       const payload: MeetingRequestPayload = {
         ...formData,
-        improvementAreas,
         voiceRecording: audioBlob
       };
       
@@ -228,9 +239,9 @@ export default function ScheduleForm() {
         setStatus('success');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
-        if (response.message && response.message.includes("unavailable")) {
-            setAvailabilityStatus('unavailable');
-            setAlternatives(response.details?.alternatives ? JSON.parse(response.details.alternatives) : []);
+        if (response.error === 'slot_unavailable') {
+            setAvailabilityStatus('idle');
+            setAlternatives([]);
             setConfirmedTime(null);
             setStatus('idle');
             setErrorMsg("That time was just taken.");
@@ -257,7 +268,7 @@ export default function ScheduleForm() {
           REQUEST RECEIVED.
         </h2>
         <p className="font-body text-flownex-white/70 text-lg mb-2">
-          We&apos;ve got it. The calendar invitation has been sent.
+          You&apos;re booked. The invite with your meeting link is on its way to {formData.email}.
         </p>
         {successData.leadId && (
             <div className="inline-block px-4 py-1 border border-flownex-white/20 rounded-full font-mono text-sm text-flownex-pink font-bold mb-8 shadow-[0_0_10px_rgba(255,42,109,0.1)]">
@@ -280,9 +291,15 @@ export default function ScheduleForm() {
                     <span className="font-body text-flownex-white/70 text-sm">Timezone</span>
                     <span className="font-body text-flownex-white font-bold text-sm">{formData.timezone}</span>
                 </div>
+                {successData.hosts?.length > 0 && (
+                <div className="flex justify-between">
+                    <span className="font-body text-flownex-white/70 text-sm">With</span>
+                    <span className="font-body text-flownex-white font-bold text-sm">{hostsLabel(successData.hosts)}</span>
+                </div>
+                )}
                 <div className="flex justify-between">
                     <span className="font-body text-flownex-white/70 text-sm">Status</span>
-                    <span className="font-body text-flownex-pink font-bold text-sm uppercase">{successData.meetingStatus || 'Confirmed'}</span>
+                    <span className="font-body text-flownex-pink font-bold text-sm uppercase">Confirmed</span>
                 </div>
                 {successData.meetingLink && (
                      <div className="flex justify-between items-center mt-4 pt-4 border-t border-flownex-white/10">
@@ -300,6 +317,13 @@ export default function ScheduleForm() {
   return (
     <div className="w-full" ref={containerRef}>
       <form onSubmit={handleSubmit} className="space-y-24">
+        {/* Honeypot for bots: hidden from people and screen readers. */}
+        <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+          <label>
+            Website
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" value={formData.website} onChange={handleInputChange} />
+          </label>
+        </div>
         {/* Section 01 */}
         <section className="form-section space-y-8">
           <h2 className="font-headline text-flownex-pink text-lg font-bold tracking-widest uppercase border-b border-flownex-white/10 pb-4">
@@ -330,13 +354,17 @@ export default function ScheduleForm() {
             </div>
             <div className="flex flex-col gap-2">
               <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Timezone</label>
-              <input 
-                readOnly
+              <select
+                required
                 name="timezone"
                 value={formData.timezone}
-                type="text" 
-                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white/50 focus:outline-none rounded-none cursor-not-allowed"
-              />
+                onChange={handleInputChange}
+                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none [color-scheme:dark]"
+              >
+                {timezones.map((tz) => (
+                  <option key={tz} value={tz} className="bg-flownex-black">{tz.replace(/_/g, ' ')}</option>
+                ))}
+              </select>
             </div>
           </div>
           
@@ -365,7 +393,13 @@ export default function ScheduleForm() {
             {availabilityStatus === 'available' && (
                 <div className="flex items-center gap-2 text-green-400 font-body text-sm mt-2">
                     <Check className="w-4 h-4" />
-                    <span>Your time works for us</span>
+                    <span>
+                      {freeHosts.length > 1
+                        ? `${hostsLabel(freeHosts)} are both free. Let's talk.`
+                        : freeHosts.length === 1
+                          ? `${freeHosts[0]} is free. Let's talk.`
+                          : 'Your time works for us.'}
+                    </span>
                 </div>
             )}
             
@@ -373,7 +407,11 @@ export default function ScheduleForm() {
                 <div className="flex flex-col gap-4 mt-2 w-full">
                     <div className="flex items-start gap-2 text-red-400 font-body text-sm">
                         <AlertCircle className="w-4 h-4 mt-0.5" />
-                        <span>Oops — that time isn't available.</span>
+                        <span>
+                          {alternatives.length > 0
+                            ? "Oops, that time isn't available."
+                            : "Oops, we're not free that day (we take calls 10:00 AM to 7:00 PM IST). Try another date."}
+                        </span>
                     </div>
                     {alternatives.length > 0 && (
                         <div className="bg-flownex-white/5 border border-flownex-white/10 rounded-xl p-5">
@@ -381,14 +419,16 @@ export default function ScheduleForm() {
                                 Our team is available at:
                             </p>
                             <div className="flex flex-wrap gap-3">
-                                {alternatives.map((altTime, idx) => (
+                                {alternatives.map((alt) => (
                                     <button
-                                        key={idx}
+                                        key={alt.time}
                                         type="button"
-                                        onClick={() => selectAlternative(altTime)}
+                                        onClick={() => selectAlternative(alt.time)}
+                                        title={`With ${hostsLabel(alt.hosts)}`}
                                         className="px-4 py-2 rounded-full border border-flownex-white/20 text-flownex-white text-sm font-body hover:bg-flownex-white/10 hover:border-flownex-white transition-all"
                                     >
-                                        {altTime}
+                                        {alt.label}
+                                        <span className="ml-2 text-flownex-white/40 text-xs">{hostsLabel(alt.hosts)}</span>
                                     </button>
                                 ))}
                             </div>
@@ -397,7 +437,7 @@ export default function ScheduleForm() {
                 </div>
             )}
             
-             {errorMsg === "That time was just taken." && availabilityStatus === 'idle' && (
+             {errorMsg && status !== 'error' && availabilityStatus === 'idle' && (
                  <div className="flex flex-col gap-4 mt-2 w-full">
                     <div className="flex items-start gap-2 text-red-400 font-body text-sm">
                         <AlertCircle className="w-4 h-4 mt-0.5" />
@@ -542,53 +582,6 @@ export default function ScheduleForm() {
               className="bg-flownex-white/5 border border-flownex-white/10 p-4 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-xl resize-none"
               placeholder="Tell us about the processes that are slowing you down..."
             />
-          </div>
-        </section>
-
-        {/* Section 04 - Optional */}
-        <section className={`form-section space-y-12 border-t border-flownex-white/10 pt-12 transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
-          <div className="space-y-6">
-            <h3 className="font-body text-sm font-bold uppercase tracking-wider text-flownex-white/80">
-              WHAT ARE YOU TRYING TO IMPROVE? (OPTIONAL)
-            </h3>
-            <div className="flex flex-wrap gap-3">
-              {['Sales', 'CRM', 'Reporting', 'Internal Operations', 'Data', 'Customer Support', 'Approvals', 'Something Else'].map((area) => (
-                <button
-                  key={area}
-                  type="button"
-                  onClick={() => toggleImprovementArea(area)}
-                  className={`px-5 py-2.5 rounded-full font-body text-xs font-bold uppercase tracking-wider transition-all duration-300 border ${
-                    improvementAreas.includes(area)
-                      ? 'bg-flownex-white text-black border-white'
-                      : 'bg-transparent border-flownex-white/20 text-flownex-white/60 hover:border-flownex-white/60 hover:text-white'
-                  }`}
-                >
-                  {area}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-6">
-            <h3 className="font-body text-sm font-bold uppercase tracking-wider text-flownex-white/80">
-              HOW URGENT IS IT?
-            </h3>
-            <div className="flex flex-wrap gap-3">
-              {['LOW', 'NORMAL', 'HIGH', 'ASAP'].map((level) => (
-                <button
-                  key={level}
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, urgency: level }))}
-                  className={`px-6 py-3 rounded-full font-body text-xs font-bold uppercase tracking-widest transition-all duration-300 border ${
-                    formData.urgency === level
-                      ? 'bg-flownex-pink text-white border-flownex-pink shadow-[0_0_20px_rgba(255,42,109,0.3)]'
-                      : 'bg-transparent border-flownex-white/20 text-flownex-white/60 hover:border-flownex-white/60 hover:text-white'
-                  }`}
-                >
-                  {level}
-                </button>
-              ))}
-            </div>
           </div>
         </section>
 

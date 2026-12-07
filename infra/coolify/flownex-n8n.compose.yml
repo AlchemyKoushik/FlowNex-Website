@@ -1,0 +1,218 @@
+# FlowNex Workspace - n8n stack (separate from the Alchemy n8n)
+# Deployed as a Coolify "Docker Compose" service: project "FlowNex Workspace", environment "production".
+# Public URL: https://n8n.flownex-solutions.com (assigned to the "n8n" service in Coolify, container port 5678).
+#
+# NO SECRETS IN THIS FILE. SERVICE_USER_* / SERVICE_PASSWORD_* are generated once by Coolify.
+# SERVICE_PASSWORD_64_N8NKEY is the n8n credential ENCRYPTION KEY: never change or lose it, or every saved
+# credential becomes unreadable. It is in Coolify env and in n8n-data/config (backed up nightly).
+#
+# Networking: own bridge network, no host ports; only "n8n" is routed by Traefik.
+# Backups:    "backup" sidecar, nightly 20:45 UTC (02:15 IST) -> /data/flownex-backups/n8n/<UTC ts>/, keeps 7.
+
+services:
+  n8n:
+    image: n8nio/n8n:2.50.7
+    restart: unless-stopped
+    environment:
+      - SERVICE_URL_N8N_5678
+      - N8N_HOST=n8n.flownex-solutions.com
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://n8n.flownex-solutions.com/
+      - N8N_EDITOR_BASE_URL=https://n8n.flownex-solutions.com/
+      - N8N_PROXY_HOPS=1
+      - N8N_ENCRYPTION_KEY=${SERVICE_PASSWORD_64_N8NKEY}
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_DATABASE=n8n
+      - DB_POSTGRESDB_USER=${SERVICE_USER_POSTGRES}
+      - DB_POSTGRESDB_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - TZ=Asia/Kolkata
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=336
+    volumes:
+      - n8n-data:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+      settings-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    mem_limit: 1024m
+    cpus: 1.0
+
+  settings-init:
+    # One-shot before n8n starts: turns on instance-level MCP access (Settings > Instance-level MCP), so
+    # Claude Code can connect to https://n8n.flownex-solutions.com/mcp-server/http (OAuth, per user).
+    # n8n stores this flag only in its settings table (no env var). Skips on a fresh DB (n8n creates the table).
+    image: postgres:17-alpine
+    restart: "no"
+    environment:
+      - PGHOST=postgres
+      - PGDATABASE=n8n
+      - PGUSER=${SERVICE_USER_POSTGRES}
+      - PGPASSWORD=${SERVICE_PASSWORD_POSTGRES}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        if [ "$$(psql -tAc "SELECT to_regclass('public.settings') IS NOT NULL")" != "t" ]; then
+          echo "settings-init: settings table not created yet, skipping"; exit 0
+        fi
+        psql -v ON_ERROR_STOP=1 -qc "INSERT INTO settings (key, value, \"loadOnStartup\") VALUES ('mcp.access.enabled', 'true', true) ON CONFLICT (key) DO UPDATE SET value = 'true', \"loadOnStartup\" = true"
+        echo "settings-init: MCP access enabled"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    exclude_from_hc: true
+    mem_limit: 128m
+    cpus: 0.25
+
+  credentials-init:
+    # One-shot: creates/updates n8n credentials from Coolify env. Re-imports only when a value changes. Never prints them.
+    #  - "FlowNex Nextcloud (flownex-automation)" (NextCloud API) from FLOWNEX_AUTOMATION_PASSWORD
+    #  - "FlowNex SMTP (team@)" (SMTP, smtp.hostinger.com:465 SSL) from TEAM_SMTP_PASSWORD
+    image: n8nio/n8n:2.50.7
+    restart: "no"
+    environment:
+      - N8N_ENCRYPTION_KEY=${SERVICE_PASSWORD_64_N8NKEY}
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_DATABASE=n8n
+      - DB_POSTGRESDB_USER=${SERVICE_USER_POSTGRES}
+      - DB_POSTGRESDB_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - FLOWNEX_AUTOMATION_PASSWORD=${FLOWNEX_AUTOMATION_PASSWORD:-}
+      - TEAM_SMTP_PASSWORD=${TEAM_SMTP_PASSWORD:-}
+    volumes:
+      - n8n-data:/home/node/.n8n
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        if [ -n "$${FLOWNEX_AUTOMATION_PASSWORD:-}" ]; then
+          # n8n's credential test strips "/remote.php/webdav/" to find the server, so use that (legacy) endpoint.
+          U=https://workspace.flownex-solutions.com/remote.php/webdav/
+          M=/home/node/.n8n/.flownex-nc-credential
+          H=$$(printf %s "$$U$$FLOWNEX_AUTOMATION_PASSWORD" | sha256sum | cut -d' ' -f1)
+          if [ "$$(cat $$M 2>/dev/null || true)" = "$$H" ]; then
+            echo "credentials-init: nextcloud up to date"
+          else
+            F=$$(mktemp)
+            chmod 600 $$F
+            printf '[{"id":"flownexNcCred001","name":"FlowNex Nextcloud (flownex-automation)","type":"nextCloudApi","data":{"webDavUrl":"%s","user":"flownex-automation","password":"%s"}}]' "$$U" "$$FLOWNEX_AUTOMATION_PASSWORD" > $$F
+            if n8n import:credentials --input=$$F; then
+              echo "$$H" > $$M
+              echo "credentials-init: nextcloud credential imported"
+            else
+              echo "credentials-init: nextcloud import FAILED"
+            fi
+            rm -f $$F
+          fi
+        else
+          echo "credentials-init: no nextcloud password set, skipping"
+        fi
+        if [ -n "$${TEAM_SMTP_PASSWORD:-}" ]; then
+          SU=team@flownex-solutions.com
+          M=/home/node/.n8n/.flownex-smtp-credential
+          H=$$(printf %s "$$SU$$TEAM_SMTP_PASSWORD" | sha256sum | cut -d' ' -f1)
+          if [ "$$(cat $$M 2>/dev/null || true)" = "$$H" ]; then
+            echo "credentials-init: smtp up to date"
+          else
+            F=$$(mktemp)
+            chmod 600 $$F
+            P=$$(printf %s "$$TEAM_SMTP_PASSWORD" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            printf '[{"id":"flownexSmtpTeam01","name":"FlowNex SMTP (team@)","type":"smtp","data":{"user":"%s","password":"%s","host":"smtp.hostinger.com","port":465,"secure":true,"hostName":"flownex-solutions.com"}}]' "$$SU" "$$P" > $$F
+            if n8n import:credentials --input=$$F; then
+              echo "$$H" > $$M
+              echo "credentials-init: smtp credential imported"
+            else
+              echo "credentials-init: smtp import FAILED"
+            fi
+            rm -f $$F
+          fi
+        else
+          echo "credentials-init: no TEAM_SMTP_PASSWORD set, skipping smtp"
+        fi
+    depends_on:
+      n8n:
+        condition: service_healthy
+    exclude_from_hc: true
+    mem_limit: 512m
+    cpus: 0.5
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=n8n
+      - POSTGRES_USER=${SERVICE_USER_POSTGRES}
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    cpus: 0.5
+
+  backup:
+    # Nightly at 20:45 UTC: pg_dump of the n8n DB + tar of n8n-data (holds the encryption-key config).
+    # Writes /data/flownex-backups/n8n/<ts>/ on the host and keeps the 7 newest good sets.
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - PGHOST=postgres
+      - PGDATABASE=n8n
+      - PGUSER=${SERVICE_USER_POSTGRES}
+      - PGPASSWORD=${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - n8n-data:/src/n8n:ro
+      - /data/flownex-backups/n8n:/backups
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -u
+        chmod 700 /backups
+        echo "flownex n8n backup agent ready"
+        last=""
+        while true; do
+          today=$$(date -u +%Y%m%d)
+          if [ "$$(date -u +%H%M)" = "2045" ] && [ "$$last" != "$$today" ]; then
+            last=$$today
+            ts=$$(date -u +%Y%m%dT%H%M%SZ)
+            tmp=/backups/$$ts.partial
+            if mkdir -p $$tmp \
+              && pg_dump -Fc -f $$tmp/n8n-db.dump \
+              && pg_restore --list $$tmp/n8n-db.dump > /dev/null \
+              && tar -C /src/n8n -czf $$tmp/n8n-data.tar.gz . \
+              && (cd $$tmp && sha256sum n8n-db.dump n8n-data.tar.gz > SHA256SUMS) \
+              && mv $$tmp /backups/$$ts; then
+              ls -1d /backups/2*Z | sort -r | tail -n +8 | xargs -r rm -rf
+              echo "backup: OK $$ts $$(du -sh /backups/$$ts | cut -f1)"
+            else
+              rm -rf $$tmp
+              echo "backup: FAILED $$ts"
+            fi
+          fi
+          sleep 30
+        done
+    depends_on:
+      - postgres
+    exclude_from_hc: true
+    mem_limit: 128m
+    cpus: 0.25
+
+volumes:
+  n8n-data:
+  postgres-data:

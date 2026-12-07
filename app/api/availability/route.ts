@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requestAvailabilityFromN8n } from "@/lib/flow/n8n";
+import { clientIp, rateLimit } from "@/lib/flow/rate-limit";
 import { validateAvailabilityRequest, ValidationError } from "@/lib/flow/validation";
 import type { MeetingRequestErrorResponse } from "@/lib/flow/types";
 
@@ -14,6 +15,13 @@ function errorResponse(
 }
 
 export async function POST(request: Request) {
+  if (!rateLimit(`availability:${clientIp(request)}`, 30, 10 * 60_000)) {
+    return errorResponse(429, {
+      success: false,
+      error: "rate_limited",
+      message: "Too many availability checks. Please wait a few minutes and try again.",
+    });
+  }
   try {
     const validated = await validateAvailabilityRequest(request);
     const response = await requestAvailabilityFromN8n(validated);

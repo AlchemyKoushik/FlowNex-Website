@@ -1,3 +1,5 @@
+> **Legacy (Alchemy n8n, Google-based).** The current scheduler runs on FlowNex n8n + Nextcloud: see [../docs/meeting-scheduler.md](../docs/meeting-scheduler.md) and [flownex/](flownex/).
+
 # FlowNex n8n Automation
 
 This folder documents the FlowNex automation layer owned by backend/API/n8n. The frontend is out of scope.

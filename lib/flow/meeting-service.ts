@@ -47,7 +47,11 @@ function baseLead(request: ValidMeetingRequest, leadId: string, now: string): Fl
 
 export async function processMeetingRequest(request: ValidMeetingRequest): Promise<MeetingRequestAcceptedResponse> {
   const duplicate = await getLeadByIdempotencyKey(request.idempotencyKey);
-  if (duplicate) {
+  // Only a completed booking short-circuits. A failed attempt is retried under the same Lead ID,
+  // which n8n handles idempotently (same calendar event UID, own event ignored on recheck).
+  if (duplicate && duplicate.processingStatus !== "COMPLETED") {
+    request.leadId = duplicate.leadId;
+  } else if (duplicate) {
     duplicate.trace.push(trace("duplicate_submission_returned"));
     duplicate.updatedAt = new Date().toISOString();
     await saveLead(duplicate);
@@ -111,5 +115,6 @@ export async function processMeetingRequest(request: ValidMeetingRequest): Promi
     duplicate: false,
     meetingLink: lead.meetingLink,
     calendarEventId: lead.calendarEventId,
+    hosts: Array.isArray(body.hosts) ? body.hosts.map(String) : [],
   };
 }

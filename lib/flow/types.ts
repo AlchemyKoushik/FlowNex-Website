@@ -87,6 +87,7 @@ export interface MeetingRequestAcceptedResponse {
   duplicate: boolean;
   meetingLink?: string | null;
   calendarEventId?: string | null;
+  hosts?: string[];
   warnings?: string[];
 }
 
@@ -101,6 +102,7 @@ export interface MeetingRequestErrorResponse {
     | "duplicate_conflict"
     | "upstream_timeout"
     | "service_unavailable"
+    | "rate_limited"
     | "internal_error";
   message: string;
   details?: Record<string, string>;
