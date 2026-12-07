@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { BRAND_BLACK, CONTACT_EMAIL, SERVICES, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import localFont from "next/font/local";
 import { Syne, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
@@ -28,9 +29,77 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "FlowNex Solutions",
-  description:
-    "FlowNex connects scattered business information, communication, data, and processes into structured, automated digital systems that flow.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "FlowNex",
+    "FlowNex Solutions",
+    "business automation",
+    "workflow automation",
+    "business systems",
+    "digital transformation",
+    "AI for business",
+    "CRM",
+    "reporting and business intelligence",
+    "custom business tools",
+  ],
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
+  formatDetection: { email: false, address: false, telephone: false },
+  category: "business",
+};
+
+export const viewport: Viewport = {
+  themeColor: BRAND_BLACK,
+  colorScheme: "dark",
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/icon.svg`,
+      email: CONTACT_EMAIL,
+      description: SITE_DESCRIPTION,
+      contactPoint: [{ "@type": "ContactPoint", contactType: "sales", email: CONTACT_EMAIL, url: `${SITE_URL}/schedule` }],
+      knowsAbout: SERVICES,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_NAME,
+      description: SITE_DESCRIPTION,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: "en",
+    },
+  ],
 };
 
 const stripExtensionAttrs = `
@@ -94,6 +163,10 @@ export default function RootLayout({
       className={`${rokiest.variable} ${syne.variable} ${jakarta.variable} dark`}
     >
       <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
         <Script id="strip-extension-attrs" strategy="beforeInteractive">
           {stripExtensionAttrs}
         </Script>

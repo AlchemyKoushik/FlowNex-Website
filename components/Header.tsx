@@ -62,7 +62,8 @@ export default function Header() {
 
       {/* Center - FlowNex brand mark / logo */}
       <a
-        href="#"
+        href="/"
+        aria-label="FlowNex Solutions home"
         className="pointer-events-auto absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 group flex items-center gap-2 text-flownex-white no-underline focus:outline-none"
       >
         <svg
