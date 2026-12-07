@@ -23,7 +23,7 @@ Rules: 60-minute calls, starting between 10:00 and 18:00 IST (they must end by 1
 | Website | Hosted on Coolify as app `flownex-website` (see section 6a), deployed from branch **`scheduler-prod`** (not merged to `main` yet) |
 | Domain | Coolify-generated sslip URL for now. The user will assign a real domain later |
 | Leads and voice-note storage | **Not built.** The user has a plan coming. Voice notes are mentioned in the event description; the file itself is kept on the website's `/app/.data` volume |
-| Test bookings | FN-2026-999902 (10 Dec, 17:00 IST) and FN-2026-999903 (10 Dec, 15:30 IST): events in both calendars plus Talk rooms `3ajytsja`, `qfc8s9xk`. **Delete them once the user has checked the emails** (see section 7) |
+| Test bookings | FN-2026-999902 (10 Dec, 17:00 IST, Talk `3ajytsja`), FN-2026-999903 (10 Dec, 15:30 IST, Talk `qfc8s9xk`), and FN-2026-000001 (11 Dec, 12:00 IST, Talk `kp22wyfw`, booked through the hosted site). All three are in both calendars. **Delete them once the user has checked the emails** (see section 7) |
 
 ## 3. Request flow
 
@@ -114,7 +114,7 @@ To redeploy: push to `scheduler-prod` and run Coolify `deploy` on the app uuid. 
 
 ## 7. Next steps
 
-1. **Clean up the two test bookings** once the user confirms the emails look right. `DELETE` `fn-2026-999902.ics` and `fn-2026-999903.ics` from both shared calendars, and `DELETE /ocs/v2.php/apps/spreed/api/v4/room/3ajytsja` and `.../qfc8s9xk` (OCS-APIRequest header). Use a temporary manual workflow with the Nextcloud credential and archive it afterwards.
+1. **Clean up the three test bookings** once the user confirms the emails look right. `DELETE` `fn-2026-999902.ics`, `fn-2026-999903.ics` and `fn-2026-000001.ics` from both shared calendars, and `DELETE /ocs/v2.php/apps/spreed/api/v4/room/<token>` for `3ajytsja`, `qfc8s9xk` and `kp22wyfw` (OCS-APIRequest header). Also delete `/app/.data/flownex/leads/FN-2026-000001.json` on the website volume, or leave it as harmless test data. Use a temporary manual workflow with the Nextcloud credential and archive it afterwards.
 2. Merge `scheduler-prod` into `main` (the user decides) and switch the Coolify app to `main`.
 3. Assign the real domain in Coolify when the user is ready, and update `FLOWNEX_PUBLIC_BASE_URL`.
 4. The user will rotate the `team@` password: they update `TEAM_SMTP_PASSWORD` in Coolify and restart flownex-n8n, and `credentials-init` re-imports it.
