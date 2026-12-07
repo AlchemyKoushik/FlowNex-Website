@@ -9,3 +9,6 @@ Thumbs.db
 
 # Local secrets (never commit)
 .env*.local
+
+# TypeScript incremental build cache (regenerated on every build)
+*.tsbuildinfo
