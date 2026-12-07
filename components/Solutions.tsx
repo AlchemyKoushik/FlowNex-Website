@@ -19,9 +19,9 @@ const CHAPTERS = [
     ],
     elements: [
       { name: "WORKSPACE SETUP", details: "Entire Microsoft 365 or Google Workspace setup" },
-      { name: "FILE ORGANISATION", details: "Design logical folder structures and naming conventions so files are always easy to find." },
-      { name: "TEAM COLLABORATION", details: "Set up channels, shared workspaces, and real-time co-authoring tools to keep teams aligned." },
-      { name: "ACCESS & PERMISSIONS", details: "Implement secure access controls, ensuring data is only available to the right people." }
+      { name: "FILE ORGANISATION", details: "Clear folders and file names, so nothing gets lost" },
+      { name: "TEAM COLLABORATION", details: "One shared space for your team to work together" },
+      { name: "ACCESS & PERMISSIONS", details: "Only the designated people can see and edit information" }
     ],
   },
   {
@@ -31,38 +31,36 @@ const CHAPTERS = [
     description:
       "Replace repetitive manual work with structured digital workflows that automatically move requests, approvals, notifications, tasks and information to the right people at the right time.",
     points: [
-      "Stop chasing approvals. Let the workflow do the chasing",
-      "Keep every deadline, task, and follow-up on track",
-      "Take repetitive work off your team’s plate",
-      "Get the reports you need, right when you need them",
+      "Turn manual approvals into automatic, tracked workflows",
+      "Alert the right people about tasks, deadlines and payments",
+      "Prepare and send recurring reports on their own",
+      "Free your team from repetitive daily work",
     ],
     elements: [
-      { name: "APPROVALS", details: "Automate multi-step approval chains for expenses, leave requests, and document sign-offs." },
-      { name: "AUTOMATIONS", details: "Connect your apps to automatically transfer data and trigger actions without manual data entry." },
-      { name: "NOTIFICATIONS", details: "Set up smart alerts via Teams or email when important events happen or deadlines approach." },
-      { name: "TASKS & REMINDERS", details: "Auto-generate task lists for onboarding, projects, or recurring activities." },
-      { name: "REPORTING", details: "Schedule automated report generation and distribution so stakeholders are always informed." }
-    ],
+      { name: "APPROVAL WORKFLOWS", details: "Leave, invoice and order approvals tracked automatically" },
+      { name: "ALERTS & REMINDERS", details: "Automatic alerts for tasks, deadlines and leads" },
+      { name: "AUTOMATED REPORTS", details: "Daily / weekly reports prepared and shared with management" },
+      { name: "RECURRING WORKFLOWS", details: "Routine tasks assigned and completed without manual work" },
+          ],
   },
   {
     num: "03",
-    title: "SALES & CUSTOMER MANAGEMENT",
+    title: "SMARTER SALES & CUSTOMER MANAGEMENT",
     tagline: "FROM FIRST CONTACT TO CUSTOMER",
     description:
       "Bring leads, customer information, follow-ups and sales activity into one organized system so your team can see what needs attention, what is moving forward and what is being missed.",
     points: [
-      "Stop losing leads in notebooks, spreadsheets, and scattered conversations",
-      "See every opportunity move from first contact to close",
-      "Never let a follow-up depend on someone remembering",
-      "Know exactly where every quotation stands, and what happens next",
+      "Keep every lead and customer in one simple system",
+      "Never let a follow-up slip through again",
+      "Assign leads and chase them automatically",
+      "Track every quotation from sent to won",
     ],
     elements: [
-      { name: "CRM", details: "Centralize customer data, communication history, and key contacts in one accessible platform." },
-      { name: "LEAD MANAGEMENT", details: "Capture leads automatically from your website and route them to the right sales reps." },
-      { name: "SALES PIPELINE", details: "Visualize your sales process with drag-and-drop boards to track deals at every stage." },
-      { name: "FOLLOW-UPS", details: "Automate follow-up reminders and email sequences to keep leads engaged." },
-      { name: "QUOTATIONS", details: "Generate professional, standardized quotes and track when they are opened or accepted." }
-    ],
+      { name: "CRM", details: "All your leads and customers in one simple, trackable system" },
+      { name: "LEAD & FOLLOW-UP AUTOMATION", details: "Leads assigned and chased automatically, so none go cold" },
+      { name: "SALES PIPELINE", details: "Pipeline, targets and sales performance at a glance" },
+      { name: "REPEAT-SALES REMINDERS", details: "Automatic nudges to win repeat business from past customers" },
+          ],
   },
   {
     num: "04",
@@ -77,10 +75,10 @@ const CHAPTERS = [
       "Know what’s happening across your business, without digging through files",
     ],
     elements: [
-      { name: "SALES DASHBOARDS", details: "Track revenue, conversion rates, and sales rep performance in real-time." },
+      { name: "SALES DASHBOARDS", details: "See your revenue, best products and top sales people live" },
       { name: "FINANCE DASHBOARDS", details: "Monitor cash flow, expenses, and profitability metrics at a glance." },
-      { name: "OPERATIONS DASHBOARDS", details: "Visualize project statuses, resource allocation, and operational bottlenecks." },
-      { name: "MANAGEMENT KPIs", details: "Consolidate high-level metrics into executive summaries for strategic decision-making." }
+      { name: "OPERATIONS DASHBOARDS", details: "Track project status, resources, and operational bottlenecks." },
+      { name: "MANAGEMENT KPIs", details: "Business on a single screen; only the numbers that matter" }
     ],
   },
   {
@@ -90,16 +88,16 @@ const CHAPTERS = [
     description:
       "Apply AI where it can create real business value — from finding and understanding information to assisting employees, processing documents, analyzing data and automating intelligent tasks.",
     points: [
-      "Stop reading documents line by line. Let AI find what matters",
-      "Turn sales conversations into clear summaries and ready-to-use follow-ups",
-      "Give your team instant answers from your company’s own knowledge",
-      "Turn a blank page into a first draft in seconds",
+      "Stop reading every page; let AI pull out what matters",
+      "Turn every customer chat into a ready-to-send follow-up",
+      "Give your team instant answers, without asking around",
+      "Go from blank page to finished draft in seconds",
     ],
     elements: [
-      { name: "DOCUMENT AI", details: "Extract key data from invoices, contracts, and forms automatically." },
-      { name: "SALES AI", details: "Analyze sales calls for insights, sentiment, and action items." },
-      { name: "KNOWLEDGE AI", details: "Chat with your internal wikis and documents to get instant, accurate answers." },
-      { name: "CONTENT AI", details: "Draft emails, proposals, and marketing copy using AI trained on your brand voice." }
+      { name: "DOCUMENT AI", details: "Get the key points out of PDFs, contracts and invoices - fast" },
+      { name: "SALES AI", details: "Draft proposals and replies direct from customer conversations" },
+      { name: "KNOWLEDGE AI", details: "A trained assistant that answers questions from your own files" },
+      { name: "CONTENT AI", details: "Emails, messages and marketing content, drafted in your voice" }
     ],
   },
   {
@@ -109,16 +107,16 @@ const CHAPTERS = [
     description:
       "When existing software does not fit the way your business works, we build focused digital tools around your specific requirements — from internal portals and trackers to dashboards, calculators and custom workflows.",
     points: [
-      "If a spreadsheet is doing too much, it’s time for a proper tool",
-      "Stop calculating the same numbers over and over",
-      "Build exactly the tool your business needs, nothing more and nothing less",
-      "Turn one frustrating workflow into one simple app",
+      "When a spreadsheet is doing too much, it's time for a proper tool",
+      "Get exactly the tool your business needs; nothing more, nothing less",
+      "Move from frustrating manual tasks to simple, automated workflows",
+      "Give your customers one place to check their orders and requests",
     ],
     elements: [
-      { name: "TRACKERS", details: "Custom databases and interfaces for tracking assets, inventory, or specialized processes." },
-      { name: "CALCULATORS", details: "Interactive tools for complex pricing, quotes, or ROI estimation." },
-      { name: "INTERNAL APPS", details: "Web and mobile apps built specifically for your employees' workflows." },
-      { name: "CUSTOM WORKFLOWS", details: "Bespoke automation logic bridging gaps between your unique software stack." }
+      { name: "BUSINESS TRACKERS", details: "One simple place for the numbers you track every day" },
+      { name: "INTERNAL APPS", details: "Custom apps for specific requirements" },
+      { name: "ONLINE FORMS", details: "Simple digital forms for enquiries, orders and requests" },
+      { name: "CUSTOM WORKFLOWS", details: "Multi-step process aligned into one flow for smooth operation" }
     ],
   },
 ];
