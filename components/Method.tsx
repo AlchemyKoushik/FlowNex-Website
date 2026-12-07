@@ -91,7 +91,7 @@ export default function Method() {
             if (isXL) return { x: (index - 2) * 200, y: (index - 2) * 20 };
             if (isLG) return { x: (index - 2) * 150, y: (index - 2) * 20 };
             if (isMD) return { x: (index - 2) * 100, y: (index - 2) * 20 };
-            return { x: 0, y: (index - 2) * 60 }; // SM
+            return { x: 0, y: (index - 2) * 14 }; // SM: tight deck so the stack fits on a phone screen
           };
 
           const tl = gsap.timeline({
@@ -157,7 +157,7 @@ export default function Method() {
       <div ref={trackRef} className="h-[400vh] w-full relative">
         
         {/* Sticky Stage */}
-        <div className="sticky top-0 h-screen w-full overflow-hidden flex flex-col justify-between py-12 px-6 md:px-16">
+        <div className="sticky top-0 h-svh md:h-screen w-full overflow-hidden flex flex-col justify-between pt-20 pb-8 md:py-12 px-6 md:px-16">
 
           {/* Section Header (Asymmetrical) */}
           <div className="relative z-20 flex flex-col md:flex-row justify-between items-start md:items-end w-full max-w-[1520px] mx-auto mt-4 md:mt-8 gap-4 md:gap-8">
@@ -179,20 +179,20 @@ export default function Method() {
           </div>
 
           {/* Cards Composition Stage */}
-          <div className="relative z-10 flex-1 w-full max-w-[1520px] mx-auto flex items-center justify-center my-8">
+          <div className="relative z-10 flex-1 w-full max-w-[1520px] mx-auto flex items-center justify-center my-4 md:my-8">
             {STAGES.map((stage, i) => (
               <div
                 key={stage.num}
                 ref={(el) => {
                   cardsRef.current[i] = el;
                 }}
-                className="absolute w-[280px] md:w-[340px] lg:w-[380px] xl:w-[440px] 2xl:w-[480px] h-[400px] md:h-[500px] lg:h-[560px] xl:h-[640px] 2xl:h-[700px] p-6 lg:p-10 2xl:p-12 rounded-3xl bg-[#0d0d12]/95 backdrop-blur-2xl border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] transition-colors hover:border-flownex-pink/40 flex flex-col justify-between"
+                className="absolute w-[min(300px,calc(100vw-48px))] md:w-[340px] lg:w-[380px] xl:w-[440px] 2xl:w-[480px] h-[min(340px,calc(100svh-300px))] min-h-[260px] md:min-h-0 md:h-[500px] lg:h-[560px] xl:h-[640px] 2xl:h-[700px] p-6 lg:p-10 2xl:p-12 rounded-3xl bg-[#0d0d12] md:bg-[#0d0d12]/95 backdrop-blur-2xl border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.6)] transition-colors hover:border-flownex-pink/40 flex flex-col justify-between"
                 style={{
                   opacity: i === 0 ? 1 : 0, // Fallback
                 }}
               >
                 {/* Top Left: Massive Number */}
-                <div className="font-headline text-7xl md:text-[100px] lg:text-[120px] 2xl:text-[160px] font-bold text-flownex-pink opacity-80 leading-none tracking-tighter">
+                <div className="font-headline text-6xl md:text-[100px] lg:text-[120px] 2xl:text-[160px] font-bold text-flownex-pink opacity-80 leading-none tracking-tighter">
                   {stage.num}
                 </div>
 

@@ -33,9 +33,9 @@ export default function SchedulePage() {
       <Header />
       
       {/* Spacer for fixed header */}
-      <div className="h-24 md:h-32"></div>
+      <div className="h-16 md:h-32"></div>
 
-      <section className="relative w-full flex-1 border-t border-white/10 bg-flownex-black px-6 py-28 text-flownex-white md:px-16 md:py-36">
+      <section className="relative w-full flex-1 border-t border-white/10 bg-flownex-black px-6 py-12 text-flownex-white md:px-16 md:py-36">
         <div className="mx-auto grid max-w-[1500px] grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-16 relative">
           <aside className="self-start lg:sticky lg:top-[20vh] lg:col-span-5 lg:py-2 z-10">
             <div className="space-y-8">

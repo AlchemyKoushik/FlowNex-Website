@@ -316,7 +316,7 @@ export default function ScheduleForm() {
 
   return (
     <div className="w-full" ref={containerRef}>
-      <form onSubmit={handleSubmit} className="space-y-24">
+      <form onSubmit={handleSubmit} className="space-y-16 md:space-y-24">
         {/* Honeypot for bots: hidden from people and screen readers. */}
         <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
           <label>
@@ -586,14 +586,14 @@ export default function ScheduleForm() {
         </section>
 
         {/* Submit */}
-        <div className={`form-section pt-8 border-t border-flownex-white/10 flex items-center justify-between transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
+        <div className={`form-section pt-8 border-t border-flownex-white/10 flex flex-col-reverse items-stretch gap-6 sm:flex-row sm:items-center sm:justify-between transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
           <p className="font-body text-xs text-flownex-white/40 max-w-xs">
             By submitting this form, you agree to our privacy policy.
           </p>
           <button
             type="submit"
             disabled={status === 'submitting' || !isSubmitValid}
-            className="group relative inline-flex items-center gap-3 px-8 py-4 rounded-full bg-white text-black hover:bg-gray-200 transition-all duration-300 font-body text-sm font-bold tracking-wider uppercase disabled:opacity-50 disabled:cursor-not-allowed"
+            className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-white text-black hover:bg-gray-200 transition-all duration-300 font-body text-sm font-bold tracking-wider uppercase disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {status === 'submitting' ? (
               <>

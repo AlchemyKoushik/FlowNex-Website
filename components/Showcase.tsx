@@ -58,7 +58,31 @@ export default function Showcase() {
     const track = trackRef.current;
     if (!track) return;
 
-    const ctx = gsap.context(() => {
+    const mm = gsap.matchMedia();
+
+    // Phones: one centred card at a time, snapping card by card.
+    mm.add("(max-width: 639px)", () => {
+      const cards = track.children;
+      const count = cards.length;
+      const step = () => (cards[1] as HTMLElement).offsetLeft - (cards[0] as HTMLElement).offsetLeft;
+
+      gsap.to(track, {
+        x: () => -step() * (count - 1),
+        ease: "none",
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          pin: true,
+          scrub: 0.5,
+          start: "top top",
+          end: () => `+=${step() * (count - 1)}`,
+          snap: { snapTo: 1 / (count - 1), duration: { min: 0.2, max: 0.5 }, ease: "power1.inOut" },
+          invalidateOnRefresh: true,
+        },
+      });
+    });
+
+    // Tablet and desktop: continuous horizontal scrub (original behaviour).
+    mm.add("(min-width: 640px)", () => {
       const getScrollAmount = () => -(track.scrollWidth - window.innerWidth + 120);
 
       gsap.to(track, {
@@ -73,20 +97,20 @@ export default function Showcase() {
           invalidateOnRefresh: true,
         },
       });
-    }, sectionRef);
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   return (
     <section
       id="showcase-section"
       ref={sectionRef}
-      className="relative w-full bg-transparent overflow-hidden py-12 min-h-screen flex flex-col justify-center"
+      className="relative w-full bg-transparent overflow-hidden pt-20 pb-10 md:py-12 min-h-svh md:min-h-screen flex flex-col justify-center"
     >
       {/* Static Section Header */}
       <div className="w-full px-6 md:px-16 max-w-[1550px] mx-auto mb-8 relative z-10">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end border-b border-white/10 pb-12 gap-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end border-b border-white/10 pb-6 md:pb-12 gap-4 md:gap-8">
           <div>
             <h2 className="font-headline text-4xl sm:text-6xl lg:text-7xl uppercase font-bold text-flownex-white mt-1 leading-[0.9]">
               WHAT WE BUILD
@@ -101,7 +125,7 @@ export default function Showcase() {
       {/* Horizontal Scroll Track */}
       <div
         ref={trackRef}
-        className="flex items-start gap-12 px-6 md:px-16 w-max py-4"
+        className="flex items-start gap-4 sm:gap-12 px-[7.5vw] sm:px-6 md:px-16 w-max py-4"
       >
         {PANELS.map((panel) => (
           <div
