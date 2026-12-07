@@ -137,7 +137,12 @@ export default function Footer() {
       {/* Standard Footer Bottom Bar */}
       <div ref={bottomFooterRef} className="w-full px-6 md:px-16 pb-8 pt-20 relative opacity-0">
         <div className="max-w-[1400px] mx-auto w-full pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center font-body text-xs font-semibold text-flownex-white/50 gap-4 relative z-10">
-          <span>© {new Date().getFullYear()} FLOWNEX SOLUTIONS. ALL RIGHTS RESERVED.</span>
+          <span className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
+            <span>© {new Date().getFullYear()} FLOWNEX SOLUTIONS. ALL RIGHTS RESERVED.</span>
+            <a href="/privacy" className="uppercase tracking-wider hover:text-flownex-white transition-colors duration-300">
+              PRIVACY POLICY
+            </a>
+          </span>
           <span className="text-flownex-pink font-bold uppercase tracking-wider">
             BUSINESS SYSTEMS & PROCESS AUTOMATION
           </span>

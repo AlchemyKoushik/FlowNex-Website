@@ -588,7 +588,10 @@ export default function ScheduleForm() {
         {/* Submit */}
         <div className={`form-section pt-8 border-t border-flownex-white/10 flex flex-col-reverse items-stretch gap-6 sm:flex-row sm:items-center sm:justify-between transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
           <p className="font-body text-xs text-flownex-white/40 max-w-xs">
-            By submitting this form, you agree to our privacy policy.
+            By submitting this form, you agree to our{" "}
+            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-flownex-white/70 pointer-events-auto">
+              privacy policy
+            </a>.
           </p>
           <button
             type="submit"

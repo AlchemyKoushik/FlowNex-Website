@@ -136,7 +136,7 @@ DNS (Cloudflare, zone flownex-solutions.com): `@` and `www` must be **A 69.62.79
 
 1. Once DNS points at the VPS, check that `https://www.flownex-solutions.com` serves the site with a valid certificate and that the apex redirects to www. Then submit `https://www.flownex-solutions.com/sitemap.xml` in Google Search Console (the user verifies the domain there).
 2. Optionally delete the remote branch `scheduler-prod`.
-3. A **privacy policy page** is missing, but the schedule form says "By submitting this form, you agree to our privacy policy". The user needs to supply or approve the policy text (it's a legal document), then add `/privacy` and link it from the form and the footer.
+3. The privacy policy (`app/privacy/page.tsx`, linked from the schedule form and the footer, and listed in the sitemap) was drafted by Claude from the site's real data handling on 2026-12-07. Have it reviewed (ideally by a lawyer) and update `LAST_UPDATED` whenever it changes, or whenever data handling changes (new processors, analytics, lead storage).
 4. The user will rotate the `team@` password: they update `TEAM_SMTP_PASSWORD` in Coolify and restart flownex-n8n, and `credentials-init` re-imports it.
 5. Later: lead and voice-note storage (wait for the user's plan), processing RSVP replies sent to team@, a TURN server for Talk if calls fail behind strict firewalls, switching off the old Alchemy workflows (below), and possibly a slot lock against two simultaneous bookings of the same slot (currently only re-checked, not locked).
 
