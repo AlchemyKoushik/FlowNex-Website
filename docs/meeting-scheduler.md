@@ -122,13 +122,12 @@ DNS (Cloudflare, zone flownex-solutions.com): `@` and `www` must be **A 69.62.79
 - `app/manifest.ts`, `app/icon.svg` (the brand mark), `app/apple-icon.tsx`, and `app/opengraph-image.tsx` plus `twitter-image.tsx` (generated 1200x630 card).
 - A page that sets its own `openGraph`/`twitter` must repeat images, siteName and type: Next replaces these objects rather than merging them (see `app/schedule/page.tsx`).
 - `app/not-found.tsx` (branded 404, noindex), `public/.well-known/security.txt` (expires 2027-12-31: renew it), and HSTS in `next.config.js`.
-- **Known placeholder:** the CONNECT / CONNECT WITH US buttons in `components/Header.tsx` and `components/Footer.tsx` link to `https://wa.me/1234567890`. Replace it with the real WhatsApp number when the user provides it.
+- WhatsApp: the CONNECT / CONNECT WITH US buttons (`components/Header.tsx`, `components/Footer.tsx`) link to `https://wa.me/918617628427` (+91 8617628427, the user's number).
 
 ## 7. Next steps
 
 1. Once DNS points at the VPS, check that `https://www.flownex-solutions.com` serves the site with a valid certificate and that the apex redirects to www. Then submit `https://www.flownex-solutions.com/sitemap.xml` in Google Search Console (the user verifies the domain there).
-2. Replace the WhatsApp placeholder number (section 6b).
-3. Optionally delete the remote branch `scheduler-prod`.
+2. Optionally delete the remote branch `scheduler-prod`.
 4. The user will rotate the `team@` password: they update `TEAM_SMTP_PASSWORD` in Coolify and restart flownex-n8n, and `credentials-init` re-imports it.
 5. Later: lead and voice-note storage (wait for the user's plan), processing RSVP replies sent to team@, a TURN server for Talk if calls fail behind strict firewalls, switching off the old Alchemy workflows (below), and possibly a slot lock against two simultaneous bookings of the same slot (currently only re-checked, not locked).
 

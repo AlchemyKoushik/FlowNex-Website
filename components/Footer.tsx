@@ -116,7 +116,7 @@ export default function Footer() {
           className="mt-10 md:mt-12 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 will-change-transform opacity-0"
         >
           <a
-            href="https://wa.me/1234567890"
+            href="https://wa.me/918617628427"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-3 w-full sm:w-auto px-8 py-4 rounded-full border border-flownex-white/20 text-flownex-white font-body text-base uppercase tracking-wider font-bold hover:bg-flownex-white/10 transition-colors duration-300 pointer-events-auto group"
