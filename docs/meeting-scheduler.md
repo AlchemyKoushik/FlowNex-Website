@@ -19,7 +19,7 @@ Ground rules:
 | Mobile layout | Done (section 8) |
 | SEO and launch files | Done (section 9) |
 | Privacy policy | Live at `/privacy` (Claude's draft; the user should review it). Discloses Google Analytics |
-| Analytics | Google tag `GTM-N36QSH8Z` (GTM container for GA4) on every page, production builds only (section 9) |
+| Analytics | **Live.** GA4 measurement ID `G-R6F4PV5MST` via Google tag `GTM-N36QSH8Z` on every page, production builds only (section 9). Data verified in GA4 Realtime on 2026-12-07 |
 | Git | A single branch, `main`, which is what Coolify deploys |
 | Leads and voice-note storage | **Not built.** The user has a plan coming. Voice notes are flagged in the event description, and the file is kept on the website's `/app/.data` volume |
 
@@ -155,7 +155,7 @@ Calendar details:
 - `app/sitemap.ts` lists `/`, `/schedule` and `/privacy`. **Add new pages here.** `app/robots.ts` allows everything except `/api/` and points to the sitemap.
 - `app/manifest.ts`, `app/icon.svg` (the brand mark from `Logo (FlatIcon)/SVG Files/Pink Logo.txt`), `app/apple-icon.tsx`, and `app/opengraph-image.tsx` plus `twitter-image.tsx` (generated 1200x630 card, "Business systems that actually flow.").
 - A page that sets its own `openGraph`/`twitter` must repeat images, siteName and type: Next replaces these objects rather than merging them (see `app/schedule/page.tsx`, `app/privacy/page.tsx`).
-- **Analytics:** the Google tag `GTM-N36QSH8Z` (`GOOGLE_TAG_ID` in `lib/site.ts`) is loaded in `app/layout.tsx` with `next/script` (`afterInteractive`), in production builds only, so `npm run dev` traffic isn't counted. GA4 itself is configured inside the GTM container by the user. Enhanced measurement should count client-side page changes. There is no cookie-consent banner yet; consider one (or Google Consent Mode) if EU/UK traffic matters.
+- **Analytics:** the Google tag `GTM-N36QSH8Z` (`GOOGLE_TAG_ID` in `lib/site.ts`) is loaded in `app/layout.tsx` with `next/script` (`afterInteractive`), in production builds only, so `npm run dev` traffic isn't counted. `GTM-N36QSH8Z` is the stream's own Google tag, which Google upgraded to a Tag Manager container. It is already linked to the GA4 destination, so **no tags need adding in Tag Manager**; open it from GA4 → Admin → Data streams → stream → Configure tag settings (it doesn't appear on tagmanager.google.com's account list). GA4 lives in Analytics account `418922960`, property `567717456`, web stream `16498028486`, measurement ID `G-R6F4PV5MST`, with Enhanced measurement on (it counts client-side page changes). **Note:** a second, unused GA account also named "FlowNex Solutions" (`418915887`, property `567758828`, `G-BF06W4Q3LY`) exists. Ignore it, or let the user delete it to avoid confusion. There is no cookie-consent banner yet; consider one (or Google Consent Mode) if EU/UK traffic matters.
 - `app/not-found.tsx` is the branded 404 ("Lost the flow", noindex).
 - `public/.well-known/security.txt` expires 2027-12-31: renew it.
 - **Privacy policy** (`app/privacy/page.tsx`, `/privacy`):
@@ -166,7 +166,7 @@ Calendar details:
 
 ## 10. Next steps
 
-1. **User:** add the domain in Google Search Console and submit `https://www.flownex-solutions.com/sitemap.xml`. Finish the GA4 setup in the GTM container (GA4 configuration tag with the measurement ID) and check real-time reports.
+1. **User:** add the domain in Google Search Console and submit `https://www.flownex-solutions.com/sitemap.xml`. Optionally delete the duplicate unused GA4 account `418915887` (`G-BF06W4Q3LY`).
 2. **User:** review the privacy policy text.
 3. **User:** rotate the team@ password (section 4).
 4. Lead and voice-note storage: wait for the user's plan, then update the privacy policy.
@@ -217,4 +217,4 @@ Calendar details:
 13. **Git cleanup:**
     - Merged everything into `main` and deleted `scheduler-prod` (local and GitHub), so `main` is the only branch.
     - Untracked `tsconfig.tsbuildinfo` and gitignored `*.tsbuildinfo`.
-14. **Google tag** `GTM-N36QSH8Z` added for GA4 (production only), and the privacy policy updated to disclose Google Analytics cookies.
+14. **Google tag** `GTM-N36QSH8Z` added for GA4 (production only), and the privacy policy updated to disclose Google Analytics cookies. Verified in the user's browser: the container is linked to GA4 `G-R6F4PV5MST` (account 418922960), and Realtime showed page_view and session_start.
