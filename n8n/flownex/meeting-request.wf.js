@@ -432,7 +432,8 @@ const respondInvalid = node({
   }
 });
 
-export default workflow('flownex-meeting-request', 'FlowNex - Meeting Request')
+// Live workflow settings: errorWorkflow = aG5Lq6gDSOgXuhay (FlowNex - Error Alert), saveDataErrorExecution = all.
+export default workflow('flownex-meeting-request', 'FlowNex - Meeting Request', { settings: { executionOrder: 'v1', errorWorkflow: 'aG5Lq6gDSOgXuhay', saveDataErrorExecution: 'all' } })
   .add(webhook)
   .to(normalize)
   .to(isValid

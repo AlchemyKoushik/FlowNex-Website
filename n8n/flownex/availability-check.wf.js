@@ -214,7 +214,8 @@ const respondInvalid = node({
 });
 
 
-export default workflow('flownex-availability', 'FlowNex - Availability Check')
+// Live workflow settings: errorWorkflow = aG5Lq6gDSOgXuhay (FlowNex - Error Alert), saveDataErrorExecution = all.
+export default workflow('flownex-availability', 'FlowNex - Availability Check', { settings: { executionOrder: 'v1', errorWorkflow: 'aG5Lq6gDSOgXuhay', saveDataErrorExecution: 'all' } })
   .add(webhook)
   .to(validate)
   .to(isValid

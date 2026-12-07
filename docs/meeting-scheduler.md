@@ -16,12 +16,14 @@ Rules: 60-minute calls, starting between 10:00 and 18:00 IST (they must end by 1
 
 | Piece | State |
 | --- | --- |
-| Availability workflow | **Live (published)** and tested against the real calendars, through the website too |
-| Meeting-request workflow | Built and tested up to the email step. **Not published.** The "Send Invite Email" node has **no SMTP credential yet** |
-| SMTP credential `flownexSmtpTeam01` | **Does not exist yet.** It is waiting for the user to paste the `team@` password into Coolify (see section 7) |
-| Website changes | Done and type-checked, **not committed** |
-| Production website env vars | **Not set.** It is unknown where the site is hosted. Ask the user |
-| Leads and voice-note storage | **Not built.** The user has a plan coming. Voice notes are only mentioned in the event description |
+| Availability workflow | **Live.** Tested against the real calendars, through the website too |
+| Meeting-request workflow | **Live.** Full end-to-end test on 2026-12-07: invites delivered to koushiknox@gmail.com and mkson1987@gmail.com, CC founders |
+| Error alert workflow | **Live.** It is the error workflow for both of the above: production failures email koushik@ and manoj@ |
+| SMTP credential `flownexSmtpTeam01` | Exists. It was imported from Coolify `TEAM_SMTP_PASSWORD`. The user plans to rotate the password: update the env var and restart flownex-n8n |
+| Website | Hosted on Coolify as app `flownex-website` (see section 6a), deployed from branch **`scheduler-prod`** (not merged to `main` yet) |
+| Domain | Coolify-generated sslip URL for now. The user will assign a real domain later |
+| Leads and voice-note storage | **Not built.** The user has a plan coming. Voice notes are mentioned in the event description; the file itself is kept on the website's `/app/.data` volume |
+| Test bookings | FN-2026-999902 (10 Dec, 17:00 IST) and FN-2026-999903 (10 Dec, 15:30 IST): events in both calendars plus Talk rooms `3ajytsja`, `qfc8s9xk`. **Delete them once the user has checked the emails** (see section 7) |
 
 ## 3. Request flow
 
@@ -64,7 +66,10 @@ Both credentials are created by **container start-up scripts** reading Coolify e
 | Workflow | ID | Source in repo |
 | --- | --- | --- |
 | FlowNex - Availability Check | `09MYzVfzoCA5ikRZ` (published) | `n8n/flownex/availability-check.wf.js` |
-| FlowNex - Meeting Request | `j9iI0NzD2b4ktsrM` (draft) | `n8n/flownex/meeting-request.wf.js` |
+| FlowNex - Meeting Request | `j9iI0NzD2b4ktsrM` (published) | `n8n/flownex/meeting-request.wf.js` |
+| FlowNex - Error Alert | `aG5Lq6gDSOgXuhay` (published) | `n8n/flownex/error-alert.wf.js` |
+
+**Invite email:** the design comes from the user's Stitch export (`stitch_flownex_booking_email_redesign`). It is embedded **as base64** in the "Prepare Invite Email" Code node, and its placeholders (`{{first_name}}`, `{{meeting_date}}`, `{{meeting_time}}`, `{{timezone}}`, `{{ist_block}}`, `{{host_names}}`, `{{talk_url}}`, `{{problem}}`) are replaced with HTML-escaped values. `{{ist_block}}` is empty for IST visitors. To change the design, edit the HTML, re-encode it, and replace the base64 string; the scratch generator used before was a small Node script, which is easy to recreate. For small changes, prefer `update_workflow` with `setNodeParameter` on `/jsCode` over re-uploading the whole workflow.
 
 Both are written with the n8n Workflow SDK. To change one, edit the repo file, put the real secret back in place of `__FLOWNEX_N8N_WEBHOOK_SECRET__` (from `.env.local`), and call `validate_workflow`, then `update_workflow`. SDK gotchas found the hard way:
 - **No arrow-function helpers** in SDK code (e.g. `const params = (x) => ({...})`). Inline the objects. Arrow functions *inside* `jsCode` strings or `expr()` strings are fine.
@@ -88,16 +93,34 @@ Calendar details:
 - `lib/flow/*` validation still accepts the old optional `urgency` / `improvementAreas` fields (harmless legacy).
 - Env vars, read by `lib/flow/n8n.ts`: `FLOWNEX_N8N_AVAILABILITY_URL`, `FLOWNEX_N8N_MEETING_REQUEST_URL`, `FLOWNEX_N8N_WEBHOOK_SECRET`, `FLOWNEX_PUBLIC_BASE_URL`. Real values go in `.env.local` (gitignored via `.env*.local`). **`.env` is tracked by git: never put secrets in it.**
 - Dev: `npm run dev`. If port 3000 is busy it picks 3001.
+- Hardening:
+  - Per-IP rate limits (`lib/flow/rate-limit.ts`, in-memory): availability 30 per 10 minutes, booking 5 per hour, otherwise HTTP 429.
+  - A hidden honeypot field `website`: bots that fill it get a fake success and nothing is booked.
+  - Security headers in `next.config.js`, with the microphone allowed for voice notes.
+  - A failed booking retried with the same form data is re-processed under the same Lead ID rather than reported as a success.
 
-## 7. Next steps, in order
+## 6a. Hosting (Coolify)
 
-1. **User:** in Coolify, open FlowNex Workspace -> flownex-n8n -> Environment Variables, paste the `team@` password into `TEAM_SMTP_PASSWORD` (literal), save, and Redeploy. Claude must not enter passwords itself, even when asked.
-2. Check that the credential exists: `list_credentials` on `n8n-flownex` should show `flownexSmtpTeam01`. If it doesn't, read the `credentials-init` container logs with Coolify `get_logs`.
-3. Update the meeting workflow from `n8n/flownex/meeting-request.wf.js` (real secret substituted), so "Send Invite Email" gets the credential.
-4. Run a real test booking with the visitor email `team@flownex-solutions.com` and a free slot, and check the email arrives with the invite. Then **clean up**: `DELETE` the event `.ics` from both shared calendars and `DELETE /ocs/v2.php/apps/spreed/api/v4/room/<token>` (OCS-APIRequest header). Use a temporary workflow and archive it afterwards.
-5. Publish `j9iI0NzD2b4ktsrM`.
-6. Set the four env vars on the production website host (ask where it's hosted), with `FLOWNEX_PUBLIC_BASE_URL` set to the real domain.
-7. Later: lead and voice-note storage (wait for the user's plan), processing RSVP replies, a TURN server for Talk if calls fail behind strict firewalls, and switching off the old Alchemy workflows (below).
+| Thing | Value |
+| --- | --- |
+| App | `flownex-website`, uuid `fizrzuimni7bmh5ozdappkpr`, project "FlowNex Workspace" / production |
+| Source | GitHub `AlchemyKoushik/FlowNex-Website`, branch `scheduler-prod`, via GitHub App `alchemy-koushik-git-hub` (`qxx34ujmn7w1f47eu8lb79uj`) |
+| Build | `Dockerfile` (multi-stage, node 22 alpine, runs `next build` / `next start` directly because the npm scripts use `cmd /c`). Port 3000 |
+| URL | `http://fizrzuimni7bmh5ozdappkpr.69.62.79.35.sslip.io` (Coolify-generated). Swap in the real domain later and update `FLOWNEX_PUBLIC_BASE_URL` |
+| Env (runtime) | `FLOWNEX_N8N_AVAILABILITY_URL`, `FLOWNEX_N8N_MEETING_REQUEST_URL`, `FLOWNEX_N8N_WEBHOOK_SECRET`, `FLOWNEX_PUBLIC_BASE_URL` |
+| Storage | Persistent volume at `/app/.data` (lead JSON and voice notes) |
+
+To redeploy: push to `scheduler-prod` and run Coolify `deploy` on the app uuid. Once `scheduler-prod` is merged into `main`, switch the app's `git_branch` to `main` with `manage_application update`.
+
+## 7. Next steps
+
+1. **Clean up the two test bookings** once the user confirms the emails look right. `DELETE` `fn-2026-999902.ics` and `fn-2026-999903.ics` from both shared calendars, and `DELETE /ocs/v2.php/apps/spreed/api/v4/room/3ajytsja` and `.../qfc8s9xk` (OCS-APIRequest header). Use a temporary manual workflow with the Nextcloud credential and archive it afterwards.
+2. Merge `scheduler-prod` into `main` (the user decides) and switch the Coolify app to `main`.
+3. Assign the real domain in Coolify when the user is ready, and update `FLOWNEX_PUBLIC_BASE_URL`.
+4. The user will rotate the `team@` password: they update `TEAM_SMTP_PASSWORD` in Coolify and restart flownex-n8n, and `credentials-init` re-imports it.
+5. Later: lead and voice-note storage (wait for the user's plan), processing RSVP replies sent to team@, a TURN server for Talk if calls fail behind strict firewalls, switching off the old Alchemy workflows (below), and possibly a slot lock against two simultaneous bookings of the same slot (currently only re-checked, not locked).
+
+Claude must never enter passwords itself (Coolify, Hostinger, n8n), even when asked; the user does that.
 
 ## 8. Things to leave alone
 
