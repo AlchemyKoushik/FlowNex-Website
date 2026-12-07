@@ -48,7 +48,10 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
           requests), and keep the service secure.
         </p>
         <p>
-          We do not use advertising or analytics cookies, and we do not track you across other websites.
+          We use Google Analytics (loaded through Google Tag Manager) to understand how visitors use the website, for
+          example which pages are viewed, how long visits last, the type of device and browser, and approximate location
+          (country or city). Google Analytics uses cookies and similar technologies to do this. We use these statistics
+          only to improve the website. We do not use advertising cookies.
         </p>
       </>
     ),
@@ -61,8 +64,32 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
         <li>to send you the meeting invite, the video call link and any updates about your booking;</li>
         <li>to prepare for the call and respond to your enquiry;</li>
         <li>to follow up with you about the project you discussed with us;</li>
-        <li>to protect the website from spam, misuse and security threats.</li>
+        <li>to protect the website from spam, misuse and security threats;</li>
+        <li>to measure and improve how the website performs (website analytics).</li>
       </ul>
+    ),
+  },
+  {
+    title: "Cookies and analytics",
+    body: (
+      <>
+        <p>
+          Google Analytics sets cookies that help us count visits and understand how people find and use the website.
+          The information is collected and processed by Google LLC, which may process it outside your country. You can
+          learn how Google uses this data at{" "}
+          <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">
+            policies.google.com/technologies/partner-sites
+          </a>
+          .
+        </p>
+        <p>
+          You can block or delete cookies in your browser settings, or opt out of Google Analytics with Google&apos;s{" "}
+          <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener noreferrer">
+            browser add-on
+          </a>
+          . The website keeps working if you do.
+        </p>
+      </>
     ),
   },
   {
@@ -76,8 +103,9 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
         </p>
         <p>
           These systems run on servers and email services provided by Hostinger, who process data on our behalf under
-          their own security and confidentiality commitments. If you contact us through WhatsApp, WhatsApp&apos;s own
-          privacy policy also applies to those messages.
+          their own security and confidentiality commitments. Website analytics are processed by Google (see
+          &quot;Cookies and analytics&quot; above). If you contact us through WhatsApp, WhatsApp&apos;s own privacy policy
+          also applies to those messages.
         </p>
         <p>We do not sell your personal information, and we do not share it with advertisers.</p>
       </>

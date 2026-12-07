@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { BRAND_BLACK, CONTACT_EMAIL, SERVICES, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+import { BRAND_BLACK, CONTACT_EMAIL, GOOGLE_TAG_ID, SERVICES, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+
+// Only production builds report to Google Analytics, so `npm run dev` traffic stays out of the data.
+const loadGoogleTag = process.env.NODE_ENV === "production";
 import localFont from "next/font/local";
 import { Syne, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
@@ -163,6 +166,21 @@ export default function RootLayout({
       className={`${rokiest.variable} ${syne.variable} ${jakarta.variable} dark`}
     >
       <head>
+        {loadGoogleTag && (
+          <>
+            {/* Google tag (GA4 via GTM container) */}
+            <Script id="google-tag-init" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`}
+            </Script>
+            <Script
+              id="google-tag"
+              src={`https://www.googletagmanager.com/gtm.js?id=${GOOGLE_TAG_ID}`}
+              strategy="afterInteractive"
+            />
+          </>
+        )}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}

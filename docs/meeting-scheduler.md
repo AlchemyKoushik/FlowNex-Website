@@ -18,7 +18,8 @@ Ground rules:
 | Invite email | Sent from `team@flownex-solutions.com` using the user's Stitch design |
 | Mobile layout | Done (section 8) |
 | SEO and launch files | Done (section 9) |
-| Privacy policy | Live at `/privacy` (Claude's draft; the user should review it) |
+| Privacy policy | Live at `/privacy` (Claude's draft; the user should review it). Discloses Google Analytics |
+| Analytics | Google tag `GTM-N36QSH8Z` (GTM container for GA4) on every page, production builds only (section 9) |
 | Git | A single branch, `main`, which is what Coolify deploys |
 | Leads and voice-note storage | **Not built.** The user has a plan coming. Voice notes are flagged in the event description, and the file is kept on the website's `/app/.data` volume |
 
@@ -154,17 +155,18 @@ Calendar details:
 - `app/sitemap.ts` lists `/`, `/schedule` and `/privacy`. **Add new pages here.** `app/robots.ts` allows everything except `/api/` and points to the sitemap.
 - `app/manifest.ts`, `app/icon.svg` (the brand mark from `Logo (FlatIcon)/SVG Files/Pink Logo.txt`), `app/apple-icon.tsx`, and `app/opengraph-image.tsx` plus `twitter-image.tsx` (generated 1200x630 card, "Business systems that actually flow.").
 - A page that sets its own `openGraph`/`twitter` must repeat images, siteName and type: Next replaces these objects rather than merging them (see `app/schedule/page.tsx`, `app/privacy/page.tsx`).
+- **Analytics:** the Google tag `GTM-N36QSH8Z` (`GOOGLE_TAG_ID` in `lib/site.ts`) is loaded in `app/layout.tsx` with `next/script` (`afterInteractive`), in production builds only, so `npm run dev` traffic isn't counted. GA4 itself is configured inside the GTM container by the user. Enhanced measurement should count client-side page changes. There is no cookie-consent banner yet; consider one (or Google Consent Mode) if EU/UK traffic matters.
 - `app/not-found.tsx` is the branded 404 ("Lost the flow", noindex).
 - `public/.well-known/security.txt` expires 2027-12-31: renew it.
 - **Privacy policy** (`app/privacy/page.tsx`, `/privacy`):
-  - Claude drafted it on 2026-12-07 from the site's real data handling: form data, IP for spam protection, storage on own servers and Nextcloud, Hostinger for hosting and email, no tracking cookies, retention, rights, DPDP Act 2023 and GDPR.
+  - Claude drafted it on 2026-12-07 from the site's real data handling: form data, IP for spam protection, storage on own servers and Nextcloud, Hostinger for hosting and email, Google Analytics cookies ("Cookies and analytics" section, with opt-out links), retention, rights, DPDP Act 2023 and GDPR.
   - It is linked from the schedule form text and the footer bar, and listed in the sitemap.
   - **The user should review it** (ideally with a lawyer).
   - Update `LAST_UPDATED` and the text whenever data handling changes (analytics, lead storage, new providers).
 
 ## 10. Next steps
 
-1. **User:** add the domain in Google Search Console and submit `https://www.flownex-solutions.com/sitemap.xml`.
+1. **User:** add the domain in Google Search Console and submit `https://www.flownex-solutions.com/sitemap.xml`. Finish the GA4 setup in the GTM container (GA4 configuration tag with the measurement ID) and check real-time reports.
 2. **User:** review the privacy policy text.
 3. **User:** rotate the team@ password (section 4).
 4. Lead and voice-note storage: wait for the user's plan, then update the privacy policy.
@@ -215,3 +217,4 @@ Calendar details:
 13. **Git cleanup:**
     - Merged everything into `main` and deleted `scheduler-prod` (local and GitHub), so `main` is the only branch.
     - Untracked `tsconfig.tsbuildinfo` and gitignored `*.tsbuildinfo`.
+14. **Google tag** `GTM-N36QSH8Z` added for GA4 (production only), and the privacy policy updated to disclose Google Analytics cookies.
