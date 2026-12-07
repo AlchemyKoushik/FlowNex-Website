@@ -20,10 +20,10 @@ Rules: 60-minute calls, starting between 10:00 and 18:00 IST (they must end by 1
 | Meeting-request workflow | **Live.** Full end-to-end test on 2026-12-07: invites delivered to koushiknox@gmail.com and mkson1987@gmail.com, CC founders |
 | Error alert workflow | **Live.** It is the error workflow for both of the above: production failures email koushik@ and manoj@ |
 | SMTP credential `flownexSmtpTeam01` | Exists. It was imported from Coolify `TEAM_SMTP_PASSWORD`. The user plans to rotate the password: update the env var and restart flownex-n8n |
-| Website | Hosted on Coolify as app `flownex-website` (see section 6a), deployed from branch **`scheduler-prod`** (not merged to `main` yet) |
-| Domain | Coolify-generated sslip URL for now. The user will assign a real domain later |
+| Website | Hosted on Coolify as app `flownex-website` (see section 6a), deployed from **`main`** |
+| Domain | `https://www.flownex-solutions.com` (primary). `flownex-solutions.com` redirects to www. DNS is on **Cloudflare**, which Coolify is not connected to, so the user edits records in the Cloudflare dashboard |
 | Leads and voice-note storage | **Not built.** The user has a plan coming. Voice notes are mentioned in the event description; the file itself is kept on the website's `/app/.data` volume |
-| Test bookings | FN-2026-999902 (10 Dec, 17:00 IST, Talk `3ajytsja`), FN-2026-999903 (10 Dec, 15:30 IST, Talk `qfc8s9xk`), and FN-2026-000001 (11 Dec, 12:00 IST, Talk `kp22wyfw`, booked through the hosted site). All three are in both calendars. **Delete them once the user has checked the emails** (see section 7) |
+| Test bookings | All deleted on 2026-12-07: events in both calendars and their Talk rooms. Approved test client addresses: koushiknox@gmail.com, mkson1987@gmail.com |
 
 ## 3. Request flow
 
@@ -104,19 +104,31 @@ Calendar details:
 | Thing | Value |
 | --- | --- |
 | App | `flownex-website`, uuid `fizrzuimni7bmh5ozdappkpr`, project "FlowNex Workspace" / production |
-| Source | GitHub `AlchemyKoushik/FlowNex-Website`, branch `scheduler-prod`, via GitHub App `alchemy-koushik-git-hub` (`qxx34ujmn7w1f47eu8lb79uj`) |
+| Source | GitHub `AlchemyKoushik/FlowNex-Website`, branch `main`, via GitHub App `alchemy-koushik-git-hub` (`qxx34ujmn7w1f47eu8lb79uj`) |
 | Build | `Dockerfile` (multi-stage, node 22 alpine, runs `next build` / `next start` directly because the npm scripts use `cmd /c`). Port 3000 |
-| URL | `http://fizrzuimni7bmh5ozdappkpr.69.62.79.35.sslip.io` (Coolify-generated). Swap in the real domain later and update `FLOWNEX_PUBLIC_BASE_URL` |
+| Domains | `https://www.flownex-solutions.com,https://flownex-solutions.com`, redirect = `www`, force HTTPS. Let's Encrypt certificates are issued once DNS points at `69.62.79.35`. `FLOWNEX_PUBLIC_BASE_URL=https://www.flownex-solutions.com` |
 | Env (runtime) | `FLOWNEX_N8N_AVAILABILITY_URL`, `FLOWNEX_N8N_MEETING_REQUEST_URL`, `FLOWNEX_N8N_WEBHOOK_SECRET`, `FLOWNEX_PUBLIC_BASE_URL` |
 | Storage | Persistent volume at `/app/.data` (lead JSON and voice notes) |
 
-To redeploy: push to `scheduler-prod` and run Coolify `deploy` on the app uuid. Once `scheduler-prod` is merged into `main`, switch the app's `git_branch` to `main` with `manage_application update`.
+To redeploy: push to `main` and run Coolify `deploy` on the app uuid. (`scheduler-prod` was merged into `main` on 2026-12-07 and is no longer used.)
+
+DNS (Cloudflare, zone flownex-solutions.com): `@` and `www` must be **A 69.62.79.35, DNS only (grey cloud)**, like `n8n` and `workspace`, with no other A/AAAA/CNAME records for those names.
+
+## 6b. SEO and launch files
+
+- `lib/site.ts` is the single source for site URL, name, title, description and services.
+- `app/layout.tsx` holds the root metadata (title template, canonical, Open Graph/Twitter, robots, theme colour) and the Organization + WebSite JSON-LD.
+- `app/sitemap.ts` and `app/robots.ts` (which disallows `/api/`). **Add new pages to the sitemap.**
+- `app/manifest.ts`, `app/icon.svg` (the brand mark), `app/apple-icon.tsx`, and `app/opengraph-image.tsx` plus `twitter-image.tsx` (generated 1200x630 card).
+- A page that sets its own `openGraph`/`twitter` must repeat images, siteName and type: Next replaces these objects rather than merging them (see `app/schedule/page.tsx`).
+- `app/not-found.tsx` (branded 404, noindex), `public/.well-known/security.txt` (expires 2027-12-31: renew it), and HSTS in `next.config.js`.
+- **Known placeholder:** the CONNECT / CONNECT WITH US buttons in `components/Header.tsx` and `components/Footer.tsx` link to `https://wa.me/1234567890`. Replace it with the real WhatsApp number when the user provides it.
 
 ## 7. Next steps
 
-1. **Clean up the three test bookings** once the user confirms the emails look right. `DELETE` `fn-2026-999902.ics`, `fn-2026-999903.ics` and `fn-2026-000001.ics` from both shared calendars, and `DELETE /ocs/v2.php/apps/spreed/api/v4/room/<token>` for `3ajytsja`, `qfc8s9xk` and `kp22wyfw` (OCS-APIRequest header). Also delete `/app/.data/flownex/leads/FN-2026-000001.json` on the website volume, or leave it as harmless test data. Use a temporary manual workflow with the Nextcloud credential and archive it afterwards.
-2. Merge `scheduler-prod` into `main` (the user decides) and switch the Coolify app to `main`.
-3. Assign the real domain in Coolify when the user is ready, and update `FLOWNEX_PUBLIC_BASE_URL`.
+1. Once DNS points at the VPS, check that `https://www.flownex-solutions.com` serves the site with a valid certificate and that the apex redirects to www. Then submit `https://www.flownex-solutions.com/sitemap.xml` in Google Search Console (the user verifies the domain there).
+2. Replace the WhatsApp placeholder number (section 6b).
+3. Optionally delete the remote branch `scheduler-prod`.
 4. The user will rotate the `team@` password: they update `TEAM_SMTP_PASSWORD` in Coolify and restart flownex-n8n, and `credentials-init` re-imports it.
 5. Later: lead and voice-note storage (wait for the user's plan), processing RSVP replies sent to team@, a TURN server for Talk if calls fail behind strict firewalls, switching off the old Alchemy workflows (below), and possibly a slot lock against two simultaneous bookings of the same slot (currently only re-checked, not locked).
 
