@@ -124,10 +124,19 @@ DNS (Cloudflare, zone flownex-solutions.com): `@` and `www` must be **A 69.62.79
 - `app/not-found.tsx` (branded 404, noindex), `public/.well-known/security.txt` (expires 2027-12-31: renew it), and HSTS in `next.config.js`.
 - WhatsApp: the CONNECT / CONNECT WITH US buttons (`components/Header.tsx`, `components/Footer.tsx`) link to `https://wa.me/918617628427` (+91 8617628427, the user's number).
 
+## 6c. Mobile and responsive notes
+
+- Header (`components/Header.tsx`): the logo is left-aligned below `xl` (1280px) and centred from `xl` up. Below that width the centred logo collided with the buttons. On phones (<640px) Connect is icon-only and the wordmark is just "FLOWNEX". Below `md` the header has a solid blurred bar so content never scrolls under it.
+- How we work (`components/Method.tsx`): on phones the cards form a tight, fully opaque deck (y offset 14px) with svh-based heights. Desktop keeps the fanned layout.
+- What we build (`components/Showcase.tsx`): on phones the cards are centred (85vw, 7.5vw side padding) and snap one per step via a `gsap.matchMedia` branch. At 640px and up the original continuous scrub is unchanged.
+- Schedule page: smaller top padding and form spacing on phones, with a full-width submit button.
+- How to check: a desktop Chrome window can't be resized below its minimum width, so use a temporary `public/__mobile.html` that loads the page in 390px and 360px iframes, and scroll them with `contentWindow.scrollTo`. **Delete it before committing.** Also check 768, 1024 and 1300px for the header.
+
 ## 7. Next steps
 
 1. Once DNS points at the VPS, check that `https://www.flownex-solutions.com` serves the site with a valid certificate and that the apex redirects to www. Then submit `https://www.flownex-solutions.com/sitemap.xml` in Google Search Console (the user verifies the domain there).
 2. Optionally delete the remote branch `scheduler-prod`.
+3. A **privacy policy page** is missing, but the schedule form says "By submitting this form, you agree to our privacy policy". The user needs to supply or approve the policy text (it's a legal document), then add `/privacy` and link it from the form and the footer.
 4. The user will rotate the `team@` password: they update `TEAM_SMTP_PASSWORD` in Coolify and restart flownex-n8n, and `credentials-init` re-imports it.
 5. Later: lead and voice-note storage (wait for the user's plan), processing RSVP replies sent to team@, a TURN server for Talk if calls fail behind strict firewalls, switching off the old Alchemy workflows (below), and possibly a slot lock against two simultaneous bookings of the same slot (currently only re-checked, not locked).
 
