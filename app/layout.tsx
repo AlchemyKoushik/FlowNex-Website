@@ -1,5 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { BRAND_BLACK, CONTACT_EMAIL, GOOGLE_TAG_ID, SERVICES, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+import {
+  BRAND_BLACK,
+  CONTACT_EMAIL,
+  GOOGLE_TAG_ID,
+  SERVICES,
+  SITE_COUNTRY_CODE,
+  SITE_DESCRIPTION,
+  SITE_LOCALITY,
+  SITE_NAME,
+  SITE_REGION,
+  SITE_SHORT_NAME,
+  SITE_TITLE,
+  SITE_URL,
+} from "@/lib/site";
 
 // Only production builds report to Google Analytics, so `npm run dev` traffic stays out of the data.
 const loadGoogleTag = process.env.NODE_ENV === "production";
@@ -86,10 +99,19 @@ const structuredData = {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
       name: SITE_NAME,
+      alternateName: SITE_SHORT_NAME,
       url: SITE_URL,
-      logo: `${SITE_URL}/icon.svg`,
+      // PNG (public/logo.png, 512x512, rendered from app/icon.svg): Google handles raster logos more reliably than SVG.
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.png`, width: 512, height: 512 },
+      image: `${SITE_URL}/logo.png`,
       email: CONTACT_EMAIL,
       description: SITE_DESCRIPTION,
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: SITE_LOCALITY,
+        addressRegion: SITE_REGION,
+        addressCountry: SITE_COUNTRY_CODE,
+      },
       contactPoint: [{ "@type": "ContactPoint", contactType: "sales", email: CONTACT_EMAIL, url: `${SITE_URL}/schedule` }],
       knowsAbout: SERVICES,
     },

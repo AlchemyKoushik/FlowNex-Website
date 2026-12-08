@@ -121,6 +121,8 @@ export default function Hero() {
           <div ref={compositionRef} className="flex flex-col w-fit">
             <h1 className="font-logo text-[13vw] sm:text-[14vw] lg:text-[13vw] leading-[0.95] tracking-[0.08em] uppercase font-[950] text-flownex-pink select-none text-center drop-shadow-[0_10px_30px_rgba(255,42,109,0.2)]">
               FLOWNEX
+              {/* The visible "SOLUTIONS" below is a separate element; this keeps the full name in the h1 for search engines. */}
+              <span className="sr-only"> Solutions</span>
             </h1>
 
             <div className="flex justify-end mt-4 sm:mt-6">

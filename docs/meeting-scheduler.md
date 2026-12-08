@@ -1,6 +1,6 @@
 # FlowNex website and meeting scheduler: handover
 
-Last updated: 2026-12-07. Read this before changing the website, the `/schedule` booking flow, its API routes, the FlowNex n8n workflows, the Coolify stacks or the domain.
+Last updated: 2026-12-08. Read this before changing the website, the `/schedule` booking flow, its API routes, the FlowNex n8n workflows, the Coolify stacks or the domain.
 
 Ground rules:
 - Claude never enters passwords or tokens anywhere (Coolify, Hostinger, n8n, Cloudflare), even when asked; the user does that.
@@ -150,12 +150,17 @@ Calendar details:
 
 ## 9. SEO, launch and legal files
 
-- `lib/site.ts` is the single source for site URL, name, title, description, contact email, brand colours and services.
+- `lib/site.ts` is the single source for site URL, name, title, description, location (Durgapur, West Bengal, India), contact email, brand colours and services.
 - `app/layout.tsx` holds the root metadata (title template `%s | FlowNex Solutions`, canonical, Open Graph/Twitter cards, robots, theme colour) and the Organization + WebSite JSON-LD.
-- `app/sitemap.ts` lists `/`, `/schedule` and `/privacy`. **Add new pages here.** `app/robots.ts` allows everything except `/api/` and points to the sitemap.
+- `app/sitemap.ts` lists `/`, `/about`, `/schedule` and `/privacy`. **Add new pages here.** `app/robots.ts` allows everything except `/api/` and points to the sitemap.
 - `app/manifest.ts`, `app/icon.svg` (the brand mark from `Logo (FlatIcon)/SVG Files/Pink Logo.txt`), `app/apple-icon.tsx`, and `app/opengraph-image.tsx` plus `twitter-image.tsx` (generated 1200x630 card, "Business systems that actually flow.").
 - A page that sets its own `openGraph`/`twitter` must repeat images, siteName and type: Next replaces these objects rather than merging them (see `app/schedule/page.tsx`, `app/privacy/page.tsx`).
 - **Analytics:** the Google tag `GTM-N36QSH8Z` (`GOOGLE_TAG_ID` in `lib/site.ts`) is loaded in `app/layout.tsx` with `next/script` (`afterInteractive`), in production builds only, so `npm run dev` traffic isn't counted. `GTM-N36QSH8Z` is the stream's own Google tag, which Google upgraded to a Tag Manager container. It is already linked to the GA4 destination, so **no tags need adding in Tag Manager**; open it from GA4 → Admin → Data streams → stream → Configure tag settings (it doesn't appear on tagmanager.google.com's account list). GA4 lives in Analytics account `418922960`, property `567717456`, web stream `16498028486`, measurement ID `G-R6F4PV5MST`, with Enhanced measurement on (it counts client-side page changes). A duplicate, unused GA account (`418915887`, `G-BF06W4Q3LY`) was moved to the GA Trash Can on 2026-12-07, at the user's request. It is restorable for 35 days, then deleted permanently. There is no cookie-consent banner yet; consider one (or Google Consent Mode) if EU/UK traffic matters.
+- **Brand disambiguation** (Google mixes FlowNex up with other "Flownex" companies):
+  - The Organization JSON-LD has `alternateName` "FlowNex", a PostalAddress (Durgapur, West Bengal, IN) and a PNG `logo` (`public/logo.png`, 512x512, rendered from `app/icon.svg` with sharp).
+  - **Not set yet:** `sameAs` (no public profiles exist yet) and `legalName` (the company isn't registered yet). Add them to the Organization in `app/layout.tsx` when they exist.
+  - The hero `h1` and the footer wordmark `h2` carry an `sr-only` " Solutions" so the heading text is the full name. Nothing visible changed.
+  - `/about` (`app/about/page.tsx`) is a plain-text About page with AboutPage JSON-LD, linked from the footer bar. **The founders don't want their names on the site**: don't add them.
 - `app/not-found.tsx` is the branded 404 ("Lost the flow", noindex).
 - `public/.well-known/security.txt` expires 2027-12-31: renew it.
 - **Privacy policy** (`app/privacy/page.tsx`, `/privacy`):
@@ -219,3 +224,8 @@ Calendar details:
     - Untracked `tsconfig.tsbuildinfo` and gitignored `*.tsbuildinfo`.
 14. **Google tag** `GTM-N36QSH8Z` added for GA4 (production only), and the privacy policy updated to disclose Google Analytics cookies. Verified in the user's browser: the container is linked to GA4 `G-R6F4PV5MST` (account 418922960), and Realtime showed page_view and session_start.
 15. **Duplicate GA4 account** `418915887` moved to the Trash Can (user request); `418922960` / `G-R6F4PV5MST` is the only active account.
+
+## 13. Log of 2026-12-08
+
+1. **Search favicon:** the site serves its favicon correctly; Google's favicon service already has the logo. The globe in search results will update after Google recrawls the homepage (request indexing in Search Console).
+2. **Brand disambiguation for Google** (section 9): description now says "FlowNex Solutions", Organization JSON-LD with alternateName, address and PNG logo, full name in the hero/footer headings, new `/about` page in the sitemap and footer.

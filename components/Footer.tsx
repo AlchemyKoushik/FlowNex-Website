@@ -109,6 +109,7 @@ export default function Footer() {
           className="font-logo text-[11vw] sm:text-[12vw] md:text-[10vw] leading-[0.8] font-[950] uppercase text-flownex-white tracking-[0.08em] select-none transition-transform will-change-transform opacity-0"
         >
           FLOWNEX
+          <span className="sr-only"> Solutions</span>
         </h2>
 
         <div
@@ -141,6 +142,9 @@ export default function Footer() {
             <span>© {new Date().getFullYear()} FLOWNEX SOLUTIONS. ALL RIGHTS RESERVED.</span>
             <a href="/privacy" className="uppercase tracking-wider hover:text-flownex-white transition-colors duration-300">
               PRIVACY POLICY
+            </a>
+            <a href="/about" className="uppercase tracking-wider hover:text-flownex-white transition-colors duration-300">
+              ABOUT
             </a>
           </span>
           <span className="text-flownex-pink font-bold uppercase tracking-wider">
