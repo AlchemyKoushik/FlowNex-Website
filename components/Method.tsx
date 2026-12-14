@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { deferSetup } from "@/lib/deferSetup";
 
 const STAGES = [
   {
@@ -45,7 +46,7 @@ export default function Method() {
   
   const [currentStep, setCurrentStep] = useState(1);
 
-  useEffect(() => {
+  useEffect(() => deferSetup(() => {
     gsap.registerPlugin(ScrollTrigger);
     
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -146,7 +147,7 @@ export default function Method() {
     }, containerRef);
 
     return () => ctx.revert();
-  }, []);
+  }), []);
 
   return (
     <section id="method-section" ref={containerRef} className="w-full bg-transparent relative border-t border-white/5">

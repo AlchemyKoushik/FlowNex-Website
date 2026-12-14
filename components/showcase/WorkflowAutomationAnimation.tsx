@@ -24,7 +24,7 @@ export const WorkflowAutomationAnimation = ({ autoplay = true }: Props) => {
     if (!containerRef.current) return;
     let mainTl: gsap.core.Timeline | undefined;
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ paused: !autoplay, repeat: -1 });
+      const tl = gsap.timeline({ paused: true /* started by pauseWhenHidden */, repeat: -1 });
       mainTl = tl;
 
       // INITIAL RESET

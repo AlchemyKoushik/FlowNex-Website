@@ -6,8 +6,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Mic, Square, Play, Trash2, Check, ArrowRight, Loader2, Pause, Clock, AlertCircle } from 'lucide-react';
 import { submitMeetingRequest, MeetingRequestPayload, checkAvailability, AlternativeSlot } from '@/lib/api';
 
-const hostsLabel = (hosts: string[]) => hosts.join(' & ');
-
 function listTimezones(current: string): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
   const zones = intl.supportedValuesOf ? intl.supportedValuesOf('timeZone') : [];
@@ -21,7 +19,8 @@ export default function ScheduleForm() {
     email: '',
     preferredDate: '',
     preferredTime: '',
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    // Filled in after mount: the server's timezone differs from the visitor's, and rendering it here caused a hydration mismatch.
+    timezone: '',
     problem: '',
     website: '',
   });
@@ -29,9 +28,15 @@ export default function ScheduleForm() {
   // Availability State
   const [availabilityStatus, setAvailabilityStatus] = useState<'idle' | 'checking' | 'available' | 'unavailable'>('idle');
   const [alternatives, setAlternatives] = useState<AlternativeSlot[]>([]);
-  const [freeHosts, setFreeHosts] = useState<string[]>([]);
   const [confirmedTime, setConfirmedTime] = useState<{ date: string; time: string; timezone: string } | null>(null);
-  const [timezones] = useState(() => listTimezones(Intl.DateTimeFormat().resolvedOptions().timeZone));
+  const [timezones, setTimezones] = useState<string[]>([]);
+
+  // Browser-only: default the timezone to the visitor's own.
+  useEffect(() => {
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    setTimezones(listTimezones(browserTz));
+    setFormData(prev => ({ ...prev, timezone: prev.timezone || browserTz }));
+  }, []);
 
   // Voice Recording State
   const [isRecording, setIsRecording] = useState(false);
@@ -113,7 +118,6 @@ export default function ScheduleForm() {
       }
       if (response.available) {
         setAvailabilityStatus('available');
-        setFreeHosts(response.hosts || []);
         setConfirmedTime({ date: formData.preferredDate, time: formData.preferredTime, timezone: formData.timezone });
       } else {
         setAvailabilityStatus('unavailable');
@@ -291,12 +295,10 @@ export default function ScheduleForm() {
                     <span className="font-body text-flownex-white/70 text-sm">Timezone</span>
                     <span className="font-body text-flownex-white font-bold text-sm">{formData.timezone}</span>
                 </div>
-                {successData.hosts?.length > 0 && (
                 <div className="flex justify-between">
                     <span className="font-body text-flownex-white/70 text-sm">With</span>
-                    <span className="font-body text-flownex-white font-bold text-sm">{hostsLabel(successData.hosts)}</span>
+                    <span className="font-body text-flownex-white font-bold text-sm">The FlowNex team</span>
                 </div>
-                )}
                 <div className="flex justify-between">
                     <span className="font-body text-flownex-white/70 text-sm">Status</span>
                     <span className="font-body text-flownex-pink font-bold text-sm uppercase">Confirmed</span>
@@ -331,9 +333,10 @@ export default function ScheduleForm() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-2">
-              <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Preferred Date</label>
+              <label htmlFor="schedule-date" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Preferred Date</label>
               <input 
                 required
+                id="schedule-date"
                 name="preferredDate"
                 value={formData.preferredDate}
                 onChange={handleInputChange}
@@ -342,9 +345,10 @@ export default function ScheduleForm() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Preferred Time</label>
+              <label htmlFor="schedule-time" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Preferred Time</label>
               <input 
                 required
+                id="schedule-time"
                 name="preferredTime"
                 value={formData.preferredTime}
                 onChange={handleInputChange}
@@ -353,9 +357,10 @@ export default function ScheduleForm() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Timezone</label>
+              <label htmlFor="schedule-timezone" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Timezone</label>
               <select
                 required
+                id="schedule-timezone"
                 name="timezone"
                 value={formData.timezone}
                 onChange={handleInputChange}
@@ -393,13 +398,7 @@ export default function ScheduleForm() {
             {availabilityStatus === 'available' && (
                 <div className="flex items-center gap-2 text-green-400 font-body text-sm mt-2">
                     <Check className="w-4 h-4" />
-                    <span>
-                      {freeHosts.length > 1
-                        ? `${hostsLabel(freeHosts)} are both free. Let's talk.`
-                        : freeHosts.length === 1
-                          ? `${freeHosts[0]} is free. Let's talk.`
-                          : 'Your time works for us.'}
-                    </span>
+                    <span>Our team is free at that time. Let&apos;s talk.</span>
                 </div>
             )}
             
@@ -424,11 +423,9 @@ export default function ScheduleForm() {
                                         key={alt.time}
                                         type="button"
                                         onClick={() => selectAlternative(alt.time)}
-                                        title={`With ${hostsLabel(alt.hosts)}`}
                                         className="px-4 py-2 rounded-full border border-flownex-white/20 text-flownex-white text-sm font-body hover:bg-flownex-white/10 hover:border-flownex-white transition-all"
                                     >
                                         {alt.label}
-                                        <span className="ml-2 text-flownex-white/40 text-xs">{hostsLabel(alt.hosts)}</span>
                                     </button>
                                 ))}
                             </div>
@@ -455,9 +452,10 @@ export default function ScheduleForm() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="flex flex-col gap-2">
-              <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Full Name</label>
+              <label htmlFor="schedule-name" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Full Name</label>
               <input 
                 required={availabilityStatus === 'available'}
+                id="schedule-name"
                 name="name"
                 value={formData.name}
                 onChange={handleInputChange}
@@ -467,9 +465,10 @@ export default function ScheduleForm() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Email Address</label>
+              <label htmlFor="schedule-email" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Email Address</label>
               <input 
                 required={availabilityStatus === 'available'}
+                id="schedule-email"
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
@@ -496,6 +495,7 @@ export default function ScheduleForm() {
                 <button
                   type="button"
                   onClick={startRecording}
+                  aria-label="Record a voice note"
                   className="w-16 h-16 rounded-full bg-flownex-white/10 hover:bg-flownex-pink hover:text-white transition-all duration-300 flex items-center justify-center mb-6 group/btn shadow-[0_0_0_rgba(255,42,109,0)] hover:shadow-[0_0_30px_rgba(255,42,109,0.5)]"
                 >
                   <Mic className="w-6 h-6 transition-transform group-hover/btn:scale-110" />
@@ -544,6 +544,7 @@ export default function ScheduleForm() {
                   <button
                     type="button"
                     onClick={togglePlayback}
+                  aria-label={isPlaying ? "Pause voice note" : "Play voice note"}
                     className="w-10 h-10 rounded-full bg-flownex-pink flex items-center justify-center hover:bg-flownex-pink-light transition-colors shrink-0"
                   >
                     {isPlaying ? <Pause className="w-4 h-4 text-white" /> : <Play className="w-4 h-4 text-white ml-0.5" />}
@@ -559,6 +560,7 @@ export default function ScheduleForm() {
                   <button
                     type="button"
                     onClick={deleteRecording}
+                  aria-label="Delete voice note"
                     className="w-10 h-10 rounded-full hover:bg-flownex-white/10 flex items-center justify-center transition-colors shrink-0 text-flownex-white/50 hover:text-red-400"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -570,10 +572,11 @@ export default function ScheduleForm() {
           </div>
 
           <div className="flex flex-col gap-2 pt-4">
-            <label className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">
+            <label htmlFor="schedule-problem" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">
               {audioUrl ? "AND/OR TYPE IT OUT" : "OR TYPE IT OUT"}
             </label>
             <textarea 
+              id="schedule-problem"
               name="problem"
               value={formData.problem}
               onChange={handleInputChange}

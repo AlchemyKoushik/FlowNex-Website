@@ -150,7 +150,7 @@ export const ReportingBIAnimation = ({
     const ctx = gsap.context(() => {
       const q = gsap.utils.selector(containerRef);
       const tl = gsap.timeline({
-        paused: !autoplay,
+        paused: true, // started by pauseWhenHidden once the card nears the screen
         repeat: loop && !isReduced ? -1 : 0,
       });
       mainTl = tl;

@@ -177,18 +177,16 @@ const alternatives = candidates
   .sort((a, b) => a.s - b.s)
   .map(({ s, fh }) => {
     const local = DateTime.fromMillis(s, { zone: req.timezone });
-    return { time: local.toFormat('HH:mm'), label: local.toFormat('h:mm a'), hosts: fh, startIST: DateTime.fromMillis(s, { zone: TEAM }).toFormat('h:mm a') };
+    return { time: local.toFormat('HH:mm'), label: local.toFormat('h:mm a'), startIST: DateTime.fromMillis(s, { zone: TEAM }).toFormat('h:mm a') };
   });
-const who = requestedHosts.length === 2 ? 'Koushik and Manoj are' : requestedHosts[0] + ' is';
 return [{ json: {
   success: true,
   available,
-  hosts: requestedHosts,
   requested: { startUtc: req.startUtc, endUtc: req.endUtc, startIST: req.startIST, endIST: req.endIST },
   requestedTimeIST: req.startIST,
   alternatives: available ? [] : alternatives.map(a => a.time),
   alternativeDetails: available ? [] : alternatives,
-  message: available ? who + ' free at that time.' : 'That time is not available.'
+  message: available ? 'Our team is free at that time.' : 'That time is not available.'
 } }];`
     }
   }

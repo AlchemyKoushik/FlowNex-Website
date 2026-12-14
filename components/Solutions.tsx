@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { deferSetup } from "@/lib/deferSetup";
 
 const CHAPTERS = [
   {
@@ -126,7 +127,7 @@ export default function Solutions() {
   const leftColumnRef = useRef<HTMLDivElement>(null);
   const [activeChapter, setActiveChapter] = useState(0);
 
-  useEffect(() => {
+  useEffect(() => deferSetup(() => {
     gsap.registerPlugin(ScrollTrigger);
 
     const ctx = gsap.context(() => {
@@ -179,7 +180,7 @@ export default function Solutions() {
     }, containerRef);
 
     return () => ctx.revert();
-  }, []);
+  }), []);
 
   return (
     <section

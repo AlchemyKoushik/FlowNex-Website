@@ -1,6 +1,6 @@
 # FlowNex website and meeting scheduler: handover
 
-Last updated: 2026-12-08. Read this before changing the website, the `/schedule` booking flow, its API routes, the FlowNex n8n workflows, the Coolify stacks or the domain.
+Last updated: 2026-12-11. Read this before changing the website, the `/schedule` booking flow, its API routes, the FlowNex n8n workflows, the Coolify stacks or the domain.
 
 Ground rules:
 - Claude never enters passwords or tokens anywhere (Coolify, Hostinger, n8n, Cloudflare), even when asked; the user does that.
@@ -27,9 +27,9 @@ Ground rules:
 
 A visitor books a call with the founders (Koushik and Manoj) in the "instant meeting invite" style:
 
-1. **Check availability.** The visitor picks a date, a time and a timezone (a dropdown that defaults to the browser's own). n8n converts the time to IST and checks **both founders' Nextcloud calendars**. A slot is bookable if **either** founder is free. The page says who is free ("Koushik & Manoj are both free" / "Manoj is free"), or suggests the 6 open times nearest the requested one (same day, in the visitor's timezone, with who is free for each).
+1. **Check availability.** The visitor picks a date, a time and a timezone (a dropdown that defaults to the browser's own). n8n converts the time to IST and checks **both founders' Nextcloud calendars**. A slot is bookable if **either** founder is free. The page says "Our team is free at that time", or suggests the 6 open times nearest the requested one (same day, in the visitor's timezone). **No founder names reach the visitor** (page, API responses, email, emailed .ics): the founders don't want their names on the site.
 2. **Book.** The visitor enters a name, email and problem (typed and/or a voice note) and submits. n8n re-checks the calendars, creates a **public Nextcloud Talk room** (guests join in the browser with no account), adds the free founder(s) to it, and writes the event into **each free founder's calendar**.
-3. **Invite.** n8n emails the branded invite with `invite.ics` (METHOD:REQUEST, so Gmail and Outlook show Accept/Decline) from `team@` to the visitor, CC'ing the free founder(s).
+3. **Invite.** n8n emails the branded invite with `invite.ics` (METHOD:REQUEST, so Gmail and Outlook show Accept/Decline) from `team@` to the visitor, **BCC**'ing the free founder(s). The email says "With: The FlowNex team"; the emailed `.ics` lists only the visitor and the `team@` organizer, while the founders' calendar copies keep the host attendees and a "FlowNex host(s)" line.
 
 Rules: 60-minute calls, starting between 10:00 and 18:00 IST (they must end by 19:00), searched in 30-minute steps. There is no weekday rule. Approved test client addresses: `koushiknox@gmail.com`, `mkson1987@gmail.com`.
 
@@ -39,10 +39,10 @@ Rules: 60-minute calls, starting between 10:00 and 18:00 IST (they must end by 1
 Browser (components/ScheduleForm.tsx)
   -> POST /api/availability     (app/api/availability/route.ts -> lib/flow/n8n.ts)
        -> n8n  POST https://n8n.flownex-solutions.com/webhook/flownex/availability
-            -> CalDAV REPORT on both shared calendars -> {available, hosts, alternatives, alternativeDetails}
+            -> CalDAV REPORT on both shared calendars -> {available, alternatives, alternativeDetails}  (no host names)
   -> POST /api/meeting-request  (multipart; app/api/meeting-request/route.ts -> lib/flow/meeting-service.ts)
        -> n8n  POST https://n8n.flownex-solutions.com/webhook/flownex/meeting-request
-            -> recheck -> Talk room -> PUT events -> SMTP invite -> {success, meetingLink, hosts, leadId, ...}
+            -> recheck -> Talk room -> PUT events -> SMTP invite -> {success, meetingLink, leadId, ...}  (no host names)
 ```
 
 - The Next.js backend sends the header `x-flownex-webhook-secret`. Both workflows reject a request without it (HTTP 401). The value is in Coolify app env and `.env.local`, and is hard-coded in each workflow's first Code node ("Validate Request"). The repo copies replace it with `__FLOWNEX_N8N_WEBHOOK_SECRET__`.
@@ -78,7 +78,7 @@ n8n credentials (both created by **container start-up scripts** from Coolify env
 
 All three are published. The Availability and Meeting Request workflows have `errorWorkflow = aG5Lq6gDSOgXuhay` and `saveDataErrorExecution = all`, so any **production** failure emails koushik@ and manoj@ from team@ with the failed step, the error and a link to the run. Manual and test runs don't trigger it.
 
-**Invite email:** the design is the user's Stitch export (`stitch_flownex_booking_email_redesign`), embedded **as base64** in the "Prepare Invite Email" Code node. Its placeholders (`{{first_name}}`, `{{meeting_date}}`, `{{meeting_time}}`, `{{timezone}}`, `{{ist_block}}`, `{{host_names}}`, `{{talk_url}}`, `{{problem}}`) are replaced with HTML-escaped values; `{{ist_block}}` is empty for IST visitors. To change the design, edit the HTML, re-encode it, and replace the base64 string. "Send Invite Email" uses credential `flownexSmtpTeam01`, from `FlowNex <team@flownex-solutions.com>`, replyTo team@, CC the hosts.
+**Invite email:** the design is the user's Stitch export (`stitch_flownex_booking_email_redesign`), embedded **as base64** in the "Prepare Invite Email" Code node. Its placeholders (`{{first_name}}`, `{{meeting_date}}`, `{{meeting_time}}`, `{{timezone}}`, `{{ist_block}}`, `{{host_names}}`, `{{talk_url}}`, `{{problem}}`) are replaced with HTML-escaped values; `{{ist_block}}` is empty for IST visitors; `{{host_names}}` is always "The FlowNex team". To change the design, edit the HTML, re-encode it, and replace the base64 string. "Send Invite Email" uses credential `flownexSmtpTeam01`, from `FlowNex <team@flownex-solutions.com>`, replyTo team@, BCC the hosts.
 
 Editing workflows:
 - The repo files are the source of truth. For small changes, use `update_workflow` operations (`setNodeParameter` on `/jsCode`, `setNodeCredential`, `setWorkflowSettings`) rather than re-uploading. For a full rebuild, put the real secret back in place of `__FLOWNEX_N8N_WEBHOOK_SECRET__`, run `validate_workflow`, then `update_workflow`. A change to a published workflow needs `publish_workflow` again.
@@ -101,18 +101,22 @@ Calendar details:
 
 - `components/ScheduleForm.tsx` has:
   - the timezone `<select>`
-  - the "who is free" message and alternative chips (`AlternativeSlot`: `time` in HH:mm is what gets set, `label` is what's shown)
+  - the "Our team is free" message and alternative chips (`AlternativeSlot`: `time` in HH:mm is what gets set, `label` is what's shown)
   - availability error messages
   - the 409 handling
-  - the "With" row on the success screen
+  - the "With: The FlowNex team" row on the success screen
   - the hidden honeypot field `website`
   - the privacy-policy link
 - `lib/api.ts` holds the request and response types.
-- `lib/flow/meeting-service.ts`: a failed attempt retried with the same form data is re-processed under the same Lead ID (only a COMPLETED lead short-circuits as a duplicate). It also passes `hosts` through from n8n.
+- `lib/flow/meeting-service.ts`: a failed attempt retried with the same form data is re-processed under the same Lead ID (only a COMPLETED lead short-circuits as a duplicate). It doesn't pass host names to the browser.
 - `lib/flow/storage.ts` and `lib/flow/audio.ts` save lead JSON and voice notes under `.data/` (a persistent volume in production).
 - `lib/flow/rate-limit.ts` is an in-memory per-IP limiter: availability 30 per 10 minutes, booking 5 per hour, otherwise 429.
 - Env vars (read by `lib/flow/n8n.ts`): `FLOWNEX_N8N_AVAILABILITY_URL`, `FLOWNEX_N8N_MEETING_REQUEST_URL`, `FLOWNEX_N8N_WEBHOOK_SECRET`, `FLOWNEX_PUBLIC_BASE_URL`.
 - `next.config.js` sets security headers: HSTS, nosniff, X-Frame-Options, Referrer-Policy, and a Permissions-Policy that allows the microphone for voice notes.
+- **Performance rules** (from the 2026-12-11 Lighthouse pass, section 14):
+  - Below-the-fold sections (Solutions, Method, Showcase, Footer) build their GSAP/ScrollTrigger setup through `deferSetup()` (`lib/deferSetup.ts`), each in its own task after hydration. Creating a ScrollTrigger forces layout; doing them all in the hydration task made one long task. Keep new below-the-fold scroll animations on the same pattern. The Hero is not deferred (the intro runs on load).
+  - The showcase animations (`components/showcase/*Animation.tsx`) create their timelines **paused**; `pauseWhenHidden` starts them once a card is within half a screen of the viewport (`rootMargin: "50%"`), so their first frame, including the `tl.set()` initial states, renders before the card is visible.
+  - Don't render browser-only values (timezone, `Date.now()`, `window` sizes) during render in client components: the page is prerendered on the server, and a mismatch makes React discard the server HTML (this was the `/schedule` hydration error, React #418).
 - Contact links: the CONNECT / CONNECT WITH US buttons (`components/Header.tsx`, `components/Footer.tsx`) open `https://wa.me/918617628427` (+91 8617628427).
 
 ## 7. Hosting, deploys and git
@@ -229,3 +233,31 @@ Calendar details:
 
 1. **Search favicon:** the site serves its favicon correctly; Google's favicon service already has the logo. The globe in search results will update after Google recrawls the homepage (request indexing in Search Console).
 2. **Brand disambiguation for Google** (section 9): description now says "FlowNex Solutions", Organization JSON-LD with alternateName, address and PNG logo, full name in the hero/footer headings, new `/about` page in the sitemap and footer.
+
+## 14. Log of 2026-12-11 (Lighthouse pass)
+
+Measured with Lighthouse 13 on local production builds, baseline (previous `main`) vs new, interleaved, Google Tag Manager blocked on both. Medians.
+
+| Page | Before (mobile) | After (mobile) | Desktop |
+| --- | --- | --- | --- |
+| Home | Perf 80-86, TBT 331 ms (7 runs) | Perf 87-90, TBT 145 ms (7 runs) | 100 both, TBT 57 -> 0 ms |
+| /schedule | Accessibility 78 | Accessibility 96 | Accessibility 78 -> 96 |
+| /about | TBT 107 ms | TBT 55 ms | unchanged (100) |
+
+Live baseline before the change (www, mobile / desktop): home Perf 88-90 / 100, A11y 95; /schedule Perf 90-92 / 99-100, A11y 78, Best Practices 96 (console error); /about Perf 96-98 / 99-100.
+
+1. **`/schedule` hydration error (React #418), fixed.** `ScheduleForm` read the timezone and timezone list from `Intl` during render, so the server (UTC in the container) and the visitor's browser rendered different `<option>` text. React then threw away the server HTML and re-rendered the page on the client (console error, Best Practices 96, slower LCP). The timezone list and default are now filled in after mount.
+2. **Accessibility:** schedule form labels are tied to their fields (`htmlFor`/`id`), and the icon-only voice-note buttons (record, play/pause, delete) have names. The showcase card captions went from `text-white/40` (3.7:1) to `text-white/50` (5.3:1), the smallest step that passes.
+3. **Main-thread work:** below-the-fold GSAP setup deferred out of the hydration task (`deferSetup`), and showcase timelines no longer render while far off screen. Scroll geometry checked identical (document height, pin positions and lengths).
+4. **Looked at and deliberately left alone:**
+   - Render-blocking CSS: tried `experimental.inlineCss`. The CSS is 48 KB raw (10 KB gzipped), and Next also copies it into the RSC payload, so every HTML response grew by ~100 KB raw / ~20 KB gzipped and the CSS stopped being cacheable. Reverted: one cached stylesheet is the better trade.
+   - Legacy JavaScript (Array.prototype.at etc.): Next 15's own 1.4 KB polyfill module, imported unconditionally by the framework. Lighthouse's "12 KiB" is an estimate. Removing it means patching Next internals and dropping older Safari; not worth it.
+   - Unused JavaScript: mostly the Google Tag Manager script (third party) and the Next/React runtime.
+   - Fonts: all self-hosted via `next/font`, preloaded, Lighthouse's font-display check passes. `display: "block"` is kept on purpose so the brand fonts never flash a fallback.
+   - Images: the site has no `<img>` content images (logos are inline SVG); nothing to optimise.
+   - DOM: ~930 elements, under Lighthouse's thresholds.
+5. **Open:** the pink buttons (`SCHEDULE` / `SCHEDULE A MEETING`, white on `#ff2a6d`) are 3.6:1, below the 4.5:1 needed for small text. Passing needs a darker button pink (about `#e01e5a`) or dark text, which changes the brand look; waiting on the user's decision. This is the only remaining accessibility failure (home/about stay at 95).
+
+## 15. Log of 2026-12-14
+
+1. **Founder names removed from everything a visitor sees** (user request): the `/schedule` messages, alternative chips and success screen say "Our team" / "The FlowNex team"; both n8n workflows and `lib/flow/meeting-service.ts` no longer return `hosts`; the invite email says "With: The FlowNex team", the founders are BCC'd instead of CC'd, and the emailed `.ics` drops the host attendees and host line. Nextcloud calendars, Talk room membership and the error-alert emails are unchanged (internal).

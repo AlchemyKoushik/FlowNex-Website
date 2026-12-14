@@ -115,6 +115,5 @@ export async function processMeetingRequest(request: ValidMeetingRequest): Promi
     duplicate: false,
     meetingLink: lead.meetingLink,
     calendarEventId: lead.calendarEventId,
-    hosts: Array.isArray(body.hosts) ? body.hosts.map(String) : [],
   };
 }

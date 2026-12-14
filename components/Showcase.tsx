@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { deferSetup } from "@/lib/deferSetup";
 import { DigitalEcosystemAnimation } from "./showcase/DigitalEcosystemAnimation";
 import { WorkflowAutomationAnimation } from "./showcase/WorkflowAutomationAnimation";
 import { SmarterSalesAnimation } from "./showcase/SmarterSalesAnimation";
@@ -52,7 +53,7 @@ export default function Showcase() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useEffect(() => deferSetup(() => {
     gsap.registerPlugin(ScrollTrigger);
 
     const track = trackRef.current;
@@ -100,7 +101,7 @@ export default function Showcase() {
     });
 
     return () => mm.revert();
-  }, []);
+  }), []);
 
   return (
     <section
@@ -147,7 +148,7 @@ export default function Showcase() {
               <h3 className="text-[17px] font-medium text-[#f3f3f3] mb-0.5 tracking-tight">
                 {panel.title}
               </h3>
-              <p className="text-[14px] text-white/40 tracking-wide font-light">
+              <p className="text-[14px] text-white/50 tracking-wide font-light">
                 {panel.summary}
               </p>
             </div>

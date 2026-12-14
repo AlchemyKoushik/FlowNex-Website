@@ -42,7 +42,7 @@ export const SmarterSalesAnimation = ({ autoplay = true, loop = true, reducedMot
     let mainTl: gsap.core.Timeline | undefined;
     const ctx = gsap.context(() => {
       const q = gsap.utils.selector(containerRef);
-      const tl = gsap.timeline({ paused: !autoplay, repeat: loop && !isReduced ? -1 : 0 });
+      const tl = gsap.timeline({ paused: true /* started by pauseWhenHidden */, repeat: loop && !isReduced ? -1 : 0 });
       mainTl = tl;
       const cards = q('.sales-card');
 

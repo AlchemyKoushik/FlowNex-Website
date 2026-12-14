@@ -14,7 +14,6 @@ export interface MeetingRequestResponse {
   error?: string;
   leadId?: string;
   meetingLink?: string | null;
-  hosts?: string[];
   status?: string;
   message?: string;
   processingStatus?: string;
@@ -34,14 +33,12 @@ export interface AvailabilityRequestPayload {
 export interface AlternativeSlot {
   time: string;
   label: string;
-  hosts: string[];
   startIST: string;
 }
 
 export interface AvailabilityResponse {
   success: boolean;
   available: boolean;
-  hosts?: string[];
   message?: string;
   alternativeDetails?: AlternativeSlot[];
   requested?: {

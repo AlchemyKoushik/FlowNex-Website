@@ -87,7 +87,6 @@ export interface MeetingRequestAcceptedResponse {
   duplicate: boolean;
   meetingLink?: string | null;
   calendarEventId?: string | null;
-  hosts?: string[];
   warnings?: string[];
 }
 

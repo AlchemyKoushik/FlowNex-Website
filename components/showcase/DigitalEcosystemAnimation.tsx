@@ -56,7 +56,7 @@ export const DigitalEcosystemAnimation = ({ autoplay = true, loop = true, reduce
     const isReduced = reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     
     const tl = gsap.timeline({
-      paused: !autoplay,
+      paused: true, // started by pauseWhenHidden once the card nears the screen
       repeat: loop && !isReduced ? -1 : 0,
     });
     tlRef.current = tl;

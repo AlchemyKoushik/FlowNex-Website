@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { deferSetup } from "@/lib/deferSetup";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { ScheduleIcon } from "@/components/icons/ScheduleIcon";
 
@@ -15,7 +16,7 @@ export default function Footer() {
   const ctaRef = useRef<HTMLDivElement>(null);
   const bottomFooterRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useEffect(() => deferSetup(() => {
     gsap.registerPlugin(ScrollTrigger);
 
     const ctx = gsap.context(() => {
@@ -71,7 +72,7 @@ export default function Footer() {
     }, sectionRef);
 
     return () => ctx.revert();
-  }, []);
+  }), []);
 
   return (
     <footer
