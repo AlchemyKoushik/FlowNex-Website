@@ -381,8 +381,8 @@ export default function ScheduleForm() {
             <input type="text" name="website" tabIndex={-1} autoComplete="off" value={formData.website} onChange={handleInputChange} />
           </label>
         </div>
-        {/* Section 01 */}
-        <section className="form-section space-y-8">
+        {/* Section 01: from xl up it fills the first screen, centred beside the heading (!mt-0 cancels the form's space-y gap after the hidden honeypot) */}
+        <section className="form-section space-y-8 xl:!mt-0 xl:min-h-svh xl:flex xl:flex-col xl:justify-center">
           <h2 className="font-headline text-flownex-pink text-lg font-bold tracking-widest uppercase border-b border-flownex-white/10 pb-4">
             WHEN SHOULD WE TALK?
           </h2>
