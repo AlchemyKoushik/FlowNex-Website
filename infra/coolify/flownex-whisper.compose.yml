@@ -1,0 +1,27 @@
+# FlowNex Workspace - Whisper speech-to-text (turns /schedule voice notes into editable text)
+# Deployed as a Coolify "Docker Compose" service: project "FlowNex Workspace", environment "production",
+# with "Connect to Predefined Network" on, so the website container reaches it at http://whisper-<service uuid>:9000.
+#
+# Networking: NO domain and no host ports. It is not reachable from the internet, only from containers on
+#             Coolify's network (the website calls POST /v1/audio/transcriptions from app/api/transcribe).
+# Model:      faster-whisper "small", int8 on CPU. Downloaded once into whisper-cache on first start.
+# NO SECRETS IN THIS FILE.
+
+services:
+  whisper:
+    image: onerahmet/openai-whisper-asr-webservice:v2.0.1
+    restart: unless-stopped
+    environment:
+      - ASR_ENGINE=faster_whisper
+      - ASR_MODEL=small
+      - ASR_QUANTIZATION=int8
+      - ASR_VAD_FILTER=true
+      - MAX_UPLOAD_SIZE_MB=16
+      - MAX_PENDING_REQUESTS=4
+    volumes:
+      - whisper-cache:/root/.cache
+    mem_limit: 2048m
+    cpus: 2.0
+
+volumes:
+  whisper-cache:

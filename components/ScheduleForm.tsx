@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Mic, Square, Play, Trash2, Check, ArrowRight, Loader2, Pause, Clock, AlertCircle } from 'lucide-react';
-import { submitMeetingRequest, MeetingRequestPayload, checkAvailability, AlternativeSlot } from '@/lib/api';
+import { submitMeetingRequest, MeetingRequestPayload, checkAvailability, AlternativeSlot, transcribeVoiceNote } from '@/lib/api';
 
 function listTimezones(current: string): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
@@ -44,7 +44,8 @@ export default function ScheduleForm() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  
+  const [transcribeStatus, setTranscribeStatus] = useState<'idle' | 'transcribing' | 'failed'>('idle');
+
   // Submission State
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -154,6 +155,7 @@ export default function ScheduleForm() {
         const url = URL.createObjectURL(blob);
         setAudioBlob(blob);
         setAudioUrl(url);
+        transcribe(blob);
       };
 
       mediaRecorder.start();
@@ -166,6 +168,26 @@ export default function ScheduleForm() {
     } catch (err) {
       console.error("Error accessing microphone:", err);
       alert("Microphone access was blocked. You can still describe your problem by typing below.");
+    }
+  };
+
+  // Speech to text: the transcript is added to the Problem box so the visitor can edit it before submitting.
+  const transcribe = async (blob: Blob) => {
+    setTranscribeStatus('transcribing');
+    try {
+      const response = await transcribeVoiceNote(blob);
+      const text = response.success ? (response.text || '').trim() : '';
+      if (!text) {
+        setTranscribeStatus('failed');
+        return;
+      }
+      setFormData(prev => ({
+        ...prev,
+        problem: prev.problem.trim() ? `${prev.problem.trim()}\n\n${text}` : text,
+      }));
+      setTranscribeStatus('idle');
+    } catch {
+      setTranscribeStatus('failed');
     }
   };
 
@@ -187,6 +209,7 @@ export default function ScheduleForm() {
       setAudioUrl(null);
     }
     setRecordingTime(0);
+    setTranscribeStatus('idle');
   };
 
   const togglePlayback = () => {
@@ -221,7 +244,8 @@ export default function ScheduleForm() {
     formData.preferredDate === confirmedTime.date && 
     formData.preferredTime === confirmedTime.time &&
     formData.timezone === confirmedTime.timezone &&
-    (formData.problem.trim() !== '' || audioBlob !== null)
+    (formData.problem.trim() !== '' || audioBlob !== null) &&
+    transcribeStatus !== 'transcribing'
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -500,9 +524,9 @@ export default function ScheduleForm() {
                 >
                   <Mic className="w-6 h-6 transition-transform group-hover/btn:scale-110" />
                 </button>
-                <h3 className="font-body font-bold text-sm uppercase tracking-wider mb-2">SPEAK YOUR PROBLEM ↗</h3>
+                <h3 className="font-body font-bold text-sm uppercase tracking-wider mb-2">SPEAK YOUR PROBLEM</h3>
                 <p className="font-body text-xs text-flownex-white/50 max-w-xs">
-                  Save time typing. Just record what you&apos;re struggling with.
+                  Save time typing. Say what you&apos;re struggling with and we&apos;ll write it out below for you to check.
                 </p>
               </div>
             )}
@@ -573,8 +597,20 @@ export default function ScheduleForm() {
 
           <div className="flex flex-col gap-2 pt-4">
             <label htmlFor="schedule-problem" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">
-              {audioUrl ? "AND/OR TYPE IT OUT" : "OR TYPE IT OUT"}
+              {audioUrl ? "YOUR PROBLEM (EDIT IF NEEDED)" : "OR TYPE IT OUT"}
             </label>
+            {transcribeStatus === 'transcribing' && (
+              <div role="status" className="flex items-center gap-2 text-flownex-white/70 font-body text-sm">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Turning your voice note into text...</span>
+              </div>
+            )}
+            {transcribeStatus === 'failed' && (
+              <div role="status" className="flex items-start gap-2 text-flownex-white/70 font-body text-sm">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>We couldn&apos;t turn it into text, but your voice note is attached. Add anything you like below.</span>
+              </div>
+            )}
             <textarea 
               id="schedule-problem"
               name="problem"

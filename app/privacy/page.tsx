@@ -3,7 +3,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { CONTACT_EMAIL, SITE_NAME } from "@/lib/site";
 
-const LAST_UPDATED = "7 December 2026";
+const LAST_UPDATED = "15 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -42,6 +42,11 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
           <li>the date, time and timezone you choose for the call;</li>
           <li>what you tell us about your business or problem, typed or as an optional voice recording.</li>
         </ul>
+        <p>
+          If you record a voice note, we turn it into text on our own servers so you can check and edit it before you
+          submit. No outside transcription service is used. If you don&apos;t submit the form, we don&apos;t keep the
+          recording or the text.
+        </p>
         <p>
           Like most websites, our servers also process technical information such as your IP address and browser
           details. We use it to keep the site running, prevent spam and abuse (for example, by limiting repeated

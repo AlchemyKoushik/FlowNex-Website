@@ -57,6 +57,7 @@ FlowNex has **no Google Workspace**. Everything runs on the user's Hostinger VPS
 | Website | Coolify app `flownex-website`, uuid `fizrzuimni7bmh5ozdappkpr` (section 7) |
 | Nextcloud 35 | `https://workspace.flownex-solutions.com`. Coolify service `flownex-workspace` (uuid `pwmgmdlvpiedxoltfg2xmj1v`) |
 | FlowNex n8n | `https://n8n.flownex-solutions.com`. Coolify service `flownex-n8n` (uuid `ujqmbyvluqk9etznwtxgqvcl`). MCP server name `n8n-flownex` |
+| Whisper (speech to text) | **No domain, internal only.** Coolify service `flownex-whisper` (uuid `efuuzb4smvmushcel1vtpnhh`), container `whisper-efuuzb4smvmushcel1vtpnhh:9000`, image `onerahmet/openai-whisper-asr-webservice:v2.0.1`, faster-whisper `small` int8 on CPU (2 GB / 2 CPU cap). Compose: `infra/coolify/flownex-whisper.compose.yml` |
 | Nextcloud users | `Koushik Bhandary` (display "Koushik"), `Manoj Sharma` ("Manoj"), `flownex-automation` ("n8n - FlowNex", the service account, exempt from 2FA), `flownexadmin` |
 | Shared calendars (edit rights, as seen by `flownex-automation`) | `/remote.php/dav/calendars/flownex-automation/personal_shared_by_Koushik%20Bhandary/` and `.../personal_shared_by_Manoj%20Sharma/` |
 | Nextcloud Talk | `spreed` 25.0.8, installed by the cron container's one-time marker `v5` |
@@ -110,8 +111,9 @@ Calendar details:
 - `lib/api.ts` holds the request and response types.
 - `lib/flow/meeting-service.ts`: a failed attempt retried with the same form data is re-processed under the same Lead ID (only a COMPLETED lead short-circuits as a duplicate). It doesn't pass host names to the browser.
 - `lib/flow/storage.ts` and `lib/flow/audio.ts` save lead JSON and voice notes under `.data/` (a persistent volume in production).
-- `lib/flow/rate-limit.ts` is an in-memory per-IP limiter: availability 30 per 10 minutes, booking 5 per hour, otherwise 429.
-- Env vars (read by `lib/flow/n8n.ts`): `FLOWNEX_N8N_AVAILABILITY_URL`, `FLOWNEX_N8N_MEETING_REQUEST_URL`, `FLOWNEX_N8N_WEBHOOK_SECRET`, `FLOWNEX_PUBLIC_BASE_URL`.
+- `lib/flow/rate-limit.ts` is an in-memory per-IP limiter: availability 30 per 10 minutes, booking 5 per hour, transcription 10 per 10 minutes, otherwise 429.
+- **Speech to text:** when a visitor stops a voice note, `ScheduleForm` posts it to `app/api/transcribe/route.ts`, which forwards it to the Whisper service (`POST /v1/audio/transcriptions`) and returns `{success, text}`. The text is appended to the Problem box, where the visitor can edit it; submit is disabled while it runs. The voice note itself stays attached and is submitted as before. If transcription fails, the form says so and the voice note still goes with the booking. The route stores nothing.
+- Env vars (read by `lib/flow/n8n.ts`): `FLOWNEX_N8N_AVAILABILITY_URL`, `FLOWNEX_N8N_MEETING_REQUEST_URL`, `FLOWNEX_N8N_WEBHOOK_SECRET`, `FLOWNEX_PUBLIC_BASE_URL`. `FLOWNEX_WHISPER_URL` (read by the transcribe route) is `http://whisper-efuuzb4smvmushcel1vtpnhh:9000` in production; unset, the route answers 503 and the form falls back to the plain voice note.
 - `next.config.js` sets security headers: HSTS, nosniff, X-Frame-Options, Referrer-Policy, and a Permissions-Policy that allows the microphone for voice notes.
 - **Performance rules** (from the 2026-12-11 Lighthouse pass, section 14):
   - Below-the-fold sections (Solutions, Method, Showcase, Footer) build their GSAP/ScrollTrigger setup through `deferSetup()` (`lib/deferSetup.ts`), each in its own task after hydration. Creating a ScrollTrigger forces layout; doing them all in the hydration task made one long task. Keep new below-the-fold scroll animations on the same pattern. The Hero is not deferred (the intro runs on load).
@@ -261,3 +263,8 @@ Live baseline before the change (www, mobile / desktop): home Perf 88-90 / 100, 
 ## 15. Log of 2026-12-14
 
 1. **Founder names removed from everything a visitor sees** (user request): the `/schedule` messages, alternative chips and success screen say "Our team" / "The FlowNex team"; both n8n workflows and `lib/flow/meeting-service.ts` no longer return `hosts`; the invite email says "With: The FlowNex team", the founders are BCC'd instead of CC'd, and the emailed `.ics` drops the host attendees and host line. Nextcloud calendars, Talk room membership and the error-alert emails are unchanged (internal).
+
+## 16. Log of 2026-12-15
+
+1. **Voice notes now become editable text** (user request). New Coolify service `flownex-whisper` (section 4), self-hosted so no audio leaves FlowNex; first start downloaded the `small` model in 32 s. New route `app/api/transcribe`, form changes in `ScheduleForm` (section 6), and a privacy-policy paragraph saying voice notes are transcribed on our own servers. The voice note is still attached to the booking, as the user wanted both.
+2. Tested locally against a stand-in Whisper server: route accepts audio and rejects wrong types or a missing file; at 390px the transcript is appended under any typed text, the voice-note player stays, and a failed transcription shows a fallback message.
