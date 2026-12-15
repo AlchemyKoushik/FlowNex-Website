@@ -35,20 +35,24 @@ const b = input.json.body || {};
 const s = (k) => String(b[k] ?? '').trim();
 const leadId = s('leadId');
 if (!/^FN-\\d{4}-\\d{6}$/.test(leadId)) throw new Error('Lead Log: missing or invalid leadId');
-const hasAudio = !!(input.binary && input.binary.voiceRecording);
+// The webhook stores an upload as voiceRecording0, voiceRecording1...: take whichever file arrived.
+const files = input.binary || {};
+const fileKey = Object.keys(files)[0];
+const hasAudio = !!fileKey;
 const ist = (iso) => iso ? DateTime.fromISO(iso).setZone('Asia/Kolkata').toFormat('d LLL yyyy, h:mm a') : '';
 return [{ json: {
   leadId, hasAudio,
   name: s('name'), email: s('email'),
   date: s('preferredDate'), time: s('preferredTime'), timezone: s('timezone'),
   meetingIST: ist(s('startUtc')), meetingEndIST: ist(s('endUtc')),
-  invitationStatus: s('invitationStatus') || 'SENT',
+  // The website only logs a booking after Meeting Request succeeded, and that happens only once the invite email is sent.
+  invitationStatus: 'SENT',
   submittedIST: DateTime.now().setZone('Asia/Kolkata').toFormat('d LLL yyyy, h:mm a'),
   problemType: s('problemType') || (hasAudio ? 'Voice' : 'Text'),
   problem: s('problem'),
   meetingLink: s('meetingLink'),
   voicePath: '/Voice Notes/' + leadId + '.webm'
-}, binary: input.binary }];`
+}, binary: hasAudio ? { voiceRecording: files[fileKey] } : undefined }];`
     }
   }
 });
@@ -134,10 +138,11 @@ const buildRow = node({
 let voice = '', voiceUrl = '';
 if (lead.hasAudio) {
   const r = $input.first().json;
-  const url = r.url || (r.ocs && r.ocs.data && r.ocs.data.url) || '';
-  if (!url) throw new Error('Lead Log: Nextcloud share returned no link');
-  voiceUrl = url;
-  voice = '=HYPERLINK("' + url.replace(/"/g, '') + '","Listen")';
+  const share = (r.ocs && r.ocs.data) || r;
+  voiceUrl = share.url || '';
+  if (!voiceUrl || !/^[A-Za-z0-9]+$/.test(share.token || '')) throw new Error('Lead Log: Nextcloud share returned no link');
+  // Nextcloud's own share page can't play audio-only .webm, so "Listen" opens the website's private player.
+  voice = '=HYPERLINK("https://www.flownex-solutions.com/listen/' + share.token + '","Listen")';
 }
 const now = DateTime.now().setZone('Asia/Kolkata').toFormat('d LLL yyyy, h:mm a');
 return [{ json: {
