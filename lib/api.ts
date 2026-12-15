@@ -72,20 +72,6 @@ export async function checkAvailability(
   return response;
 }
 
-export interface TranscribeResponse {
-  success: boolean;
-  text?: string;
-  message?: string;
-}
-
-export async function transcribeVoiceNote(audio: Blob): Promise<TranscribeResponse> {
-  const formData = new FormData();
-  formData.append("audio", audio, "recording.webm");
-
-  const res = await fetch("/api/transcribe", { method: "POST", body: formData });
-  return res.json().catch(() => ({ success: false, message: "The backend returned a non-JSON response." }));
-}
-
 export async function submitMeetingRequest(
   payload: MeetingRequestPayload
 ): Promise<MeetingRequestResponse> {

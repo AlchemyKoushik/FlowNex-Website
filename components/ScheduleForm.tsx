@@ -3,8 +3,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Mic, Square, Play, Trash2, Check, ArrowRight, Loader2, Pause, Clock, AlertCircle } from 'lucide-react';
-import { submitMeetingRequest, MeetingRequestPayload, checkAvailability, AlternativeSlot, transcribeVoiceNote } from '@/lib/api';
+import { Mic, Keyboard, Square, Play, RotateCcw, Check, ArrowRight, Loader2, Pause, Clock, AlertCircle } from 'lucide-react';
+import { submitMeetingRequest, MeetingRequestPayload, checkAvailability, AlternativeSlot } from '@/lib/api';
+import DatePicker from '@/components/schedule/DatePicker';
+import TimePicker from '@/components/schedule/TimePicker';
+import TimezonePicker from '@/components/schedule/TimezonePicker';
+
+const METER_BARS = 32;
 
 function listTimezones(current: string): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
@@ -44,7 +49,10 @@ export default function ScheduleForm() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [transcribeStatus, setTranscribeStatus] = useState<'idle' | 'transcribing' | 'failed'>('idle');
+  const [playedSeconds, setPlayedSeconds] = useState(0);
+  const [micError, setMicError] = useState<string | null>(null);
+  // The visitor describes the problem one way: a voice note or typed text. Only the chosen one is submitted.
+  const [problemMode, setProblemMode] = useState<'voice' | 'text'>('voice');
 
   // Submission State
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
@@ -57,6 +65,9 @@ export default function ScheduleForm() {
   const audioChunksRef = useRef<Blob[]>([]);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const meterBarsRef = useRef<(HTMLSpanElement | null)[]>([]);
+  const stopMeterRef = useRef<(() => void) | null>(null);
+  const detailsRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Focus effect for form sections
@@ -93,11 +104,20 @@ export default function ScheduleForm() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    if (name === 'preferredDate' || name === 'preferredTime' || name === 'timezone') {
-      setAvailabilityStatus('idle');
-      setConfirmedTime(null);
-    }
   };
+
+  const setSlotField = (name: 'preferredDate' | 'preferredTime' | 'timezone', value: string) => {
+    setFormData(prev => ({ ...prev, [name]: value }));
+    setAvailabilityStatus('idle');
+    setConfirmedTime(null);
+  };
+
+  // Once the time is confirmed, the rest of the form appears: bring it into view.
+  useEffect(() => {
+    if (availabilityStatus === 'available') {
+      detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [availabilityStatus]);
 
   // Availability Check
   const isTimeValid = formData.preferredDate && formData.preferredTime && formData.timezone;
@@ -139,6 +159,7 @@ export default function ScheduleForm() {
   // Recording functionality
   const startRecording = async () => {
     try {
+      setMicError(null);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
@@ -155,43 +176,63 @@ export default function ScheduleForm() {
         const url = URL.createObjectURL(blob);
         setAudioBlob(blob);
         setAudioUrl(url);
-        transcribe(blob);
       };
 
       mediaRecorder.start();
       setIsRecording(true);
       setRecordingTime(0);
+      startMeter(stream);
 
       timerIntervalRef.current = setInterval(() => {
         setRecordingTime(prev => prev + 1);
       }, 1000);
     } catch (err) {
       console.error("Error accessing microphone:", err);
-      alert("Microphone access was blocked. You can still describe your problem by typing below.");
+      setMicError("We couldn't use your microphone. Allow access in your browser, or switch to Text.");
     }
   };
 
-  // Speech to text: the transcript is added to the Problem box so the visitor can edit it before submitting.
-  const transcribe = async (blob: Blob) => {
-    setTranscribeStatus('transcribing');
-    try {
-      const response = await transcribeVoiceNote(blob);
-      const text = response.success ? (response.text || '').trim() : '';
-      if (!text) {
-        setTranscribeStatus('failed');
-        return;
-      }
-      setFormData(prev => ({
-        ...prev,
-        problem: prev.problem.trim() ? `${prev.problem.trim()}\n\n${text}` : text,
-      }));
-      setTranscribeStatus('idle');
-    } catch {
-      setTranscribeStatus('failed');
-    }
+  // Level meter: a rolling history of the microphone's loudness, drawn straight onto the bars (no re-renders).
+  const startMeter = (stream: MediaStream) => {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    const levels: number[] = new Array(METER_BARS).fill(0);
+    let frame = 0;
+    let last = 0;
+    const tick = (t: number) => {
+      frame = requestAnimationFrame(tick);
+      if (t - last < 70) return;
+      last = t;
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const v of samples) sum += ((v - 128) / 128) ** 2;
+      levels.shift();
+      levels.push(Math.min(1, Math.sqrt(sum / samples.length) * 5));
+      meterBarsRef.current.forEach((bar, i) => {
+        if (bar) bar.style.transform = `scaleY(${Math.max(0.08, levels[i])})`;
+      });
+    };
+    frame = requestAnimationFrame(tick);
+    stopMeterRef.current = () => {
+      cancelAnimationFrame(frame);
+      ctx.close();
+      stopMeterRef.current = null;
+    };
   };
+
+  useEffect(() => () => {
+    stopMeterRef.current?.();
+    mediaRecorderRef.current?.stream.getTracks().forEach(track => track.stop());
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+  }, []);
 
   const stopRecording = () => {
+    stopMeterRef.current?.();
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
@@ -203,37 +244,27 @@ export default function ScheduleForm() {
   };
 
   const deleteRecording = () => {
+    audioPlayerRef.current?.pause();
+    setIsPlaying(false);
+    setPlayedSeconds(0);
     setAudioBlob(null);
     if (audioUrl) {
       URL.revokeObjectURL(audioUrl);
       setAudioUrl(null);
     }
     setRecordingTime(0);
-    setTranscribeStatus('idle');
   };
 
   const togglePlayback = () => {
-    if (!audioPlayerRef.current || !audioUrl) return;
-    
-    if (isPlaying) {
-      audioPlayerRef.current.pause();
-    } else {
-      audioPlayerRef.current.play();
-    }
-    setIsPlaying(!isPlaying);
+    const audio = audioPlayerRef.current;
+    if (!audio || !audioUrl) return;
+    if (isPlaying) audio.pause();
+    else audio.play().catch(() => setIsPlaying(false));
   };
 
-  useEffect(() => {
-    const audio = audioPlayerRef.current;
-    if (audio) {
-      audio.onended = () => setIsPlaying(false);
-    }
-  }, [audioUrl]);
-
   const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
-    const s = (seconds % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
+    const total = Math.floor(seconds);
+    return `${Math.floor(total / 60)}:${(total % 60).toString().padStart(2, '0')}`;
   };
 
   // Submit Handler
@@ -244,8 +275,7 @@ export default function ScheduleForm() {
     formData.preferredDate === confirmedTime.date && 
     formData.preferredTime === confirmedTime.time &&
     formData.timezone === confirmedTime.timezone &&
-    (formData.problem.trim() !== '' || audioBlob !== null) &&
-    transcribeStatus !== 'transcribing'
+    (problemMode === 'text' ? formData.problem.trim() !== '' : audioBlob !== null && !isRecording)
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -257,7 +287,8 @@ export default function ScheduleForm() {
     try {
       const payload: MeetingRequestPayload = {
         ...formData,
-        voiceRecording: audioBlob
+        problem: problemMode === 'text' ? formData.problem : '',
+        voiceRecording: problemMode === 'voice' ? audioBlob : null
       };
       
       const response = await submitMeetingRequest(payload);
@@ -358,42 +389,15 @@ export default function ScheduleForm() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="flex flex-col gap-2">
               <label htmlFor="schedule-date" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Preferred Date</label>
-              <input 
-                required
-                id="schedule-date"
-                name="preferredDate"
-                value={formData.preferredDate}
-                onChange={handleInputChange}
-                type="date" 
-                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none [color-scheme:dark]"
-              />
+              <DatePicker id="schedule-date" value={formData.preferredDate} onChange={(v) => setSlotField('preferredDate', v)} />
             </div>
             <div className="flex flex-col gap-2">
               <label htmlFor="schedule-time" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Preferred Time</label>
-              <input 
-                required
-                id="schedule-time"
-                name="preferredTime"
-                value={formData.preferredTime}
-                onChange={handleInputChange}
-                type="time" 
-                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none [color-scheme:dark]"
-              />
+              <TimePicker id="schedule-time" value={formData.preferredTime} onChange={(v) => setSlotField('preferredTime', v)} />
             </div>
             <div className="flex flex-col gap-2">
               <label htmlFor="schedule-timezone" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Timezone</label>
-              <select
-                required
-                id="schedule-timezone"
-                name="timezone"
-                value={formData.timezone}
-                onChange={handleInputChange}
-                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none [color-scheme:dark]"
-              >
-                {timezones.map((tz) => (
-                  <option key={tz} value={tz} className="bg-flownex-black">{tz.replace(/_/g, ' ')}</option>
-                ))}
-              </select>
+              <TimezonePicker id="schedule-timezone" value={formData.timezone} timezones={timezones} onChange={(v) => setSlotField('timezone', v)} />
             </div>
           </div>
           
@@ -469,8 +473,11 @@ export default function ScheduleForm() {
           </div>
         </section>
 
+        {/* Sections 02-03 and Submit appear only once the time is confirmed. */}
+        {availabilityStatus === 'available' && (
+        <div className="space-y-16 md:space-y-24 animate-reveal">
         {/* Section 02 */}
-        <section className={`form-section space-y-8 transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
+        <section ref={detailsRef} className="space-y-8 scroll-mt-28">
           <h2 className="font-headline text-flownex-pink text-lg font-bold tracking-widest uppercase border-b border-flownex-white/10 pb-4">
             YOUR DETAILS
           </h2>
@@ -478,26 +485,28 @@ export default function ScheduleForm() {
             <div className="flex flex-col gap-2">
               <label htmlFor="schedule-name" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Full Name</label>
               <input 
-                required={availabilityStatus === 'available'}
+                required
                 id="schedule-name"
                 name="name"
                 value={formData.name}
                 onChange={handleInputChange}
                 type="text" 
-                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none"
+                autoComplete="name"
+                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none placeholder:text-flownex-white/40"
                 placeholder="Jane Doe"
               />
             </div>
             <div className="flex flex-col gap-2">
               <label htmlFor="schedule-email" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">Email Address</label>
               <input 
-                required={availabilityStatus === 'available'}
+                required
                 id="schedule-email"
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
                 type="email" 
-                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none"
+                autoComplete="email"
+                className="bg-transparent border-b border-flownex-white/20 pb-3 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-none placeholder:text-flownex-white/40"
                 placeholder="jane@company.com"
               />
             </div>
@@ -505,130 +514,158 @@ export default function ScheduleForm() {
         </section>
 
         {/* Section 03 */}
-        <section className={`form-section space-y-8 transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
+        <section className="space-y-8">
           <h2 className="font-headline text-flownex-pink text-lg font-bold tracking-widest uppercase border-b border-flownex-white/10 pb-4">
             TELL US WHAT&apos;S GOING ON
           </h2>
           
+          {/* Voice or Text: the visitor picks one */}
+          <div role="radiogroup" aria-label="How would you like to describe your problem?" className="grid grid-cols-2 gap-1 p-1 rounded-full border border-flownex-white/10 max-w-xs">
+            {([['voice', 'VOICE', Mic], ['text', 'TEXT', Keyboard]] as const).map(([mode, label, Icon]) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={problemMode === mode}
+                disabled={isRecording}
+                onClick={() => setProblemMode(mode)}
+                className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-full font-body text-xs font-bold uppercase tracking-wider transition-colors duration-200 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-flownex-pink focus-visible:ring-offset-2 focus-visible:ring-offset-flownex-black ${
+                  problemMode === mode ? 'bg-flownex-pink text-white' : 'text-flownex-white/60 hover:text-flownex-white hover:bg-flownex-white/5'
+                }`}
+              >
+                <Icon className="w-4 h-4" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
           {/* Voice Interface */}
-          <div className="bg-flownex-white/5 border border-flownex-white/10 rounded-2xl p-6 md:p-8 relative overflow-hidden group">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-flownex-pink to-transparent opacity-0 group-hover:opacity-50 transition-opacity"></div>
-            
+          {problemMode === 'voice' && (
+          <div className="rounded-2xl border border-flownex-white/10 bg-flownex-white/[0.03] p-6 md:p-8">
             {!isRecording && !audioUrl && (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
+              <div className="flex flex-col items-center text-center">
                 <button
                   type="button"
                   onClick={startRecording}
                   aria-label="Record a voice note"
-                  className="w-16 h-16 rounded-full bg-flownex-white/10 hover:bg-flownex-pink hover:text-white transition-all duration-300 flex items-center justify-center mb-6 group/btn shadow-[0_0_0_rgba(255,42,109,0)] hover:shadow-[0_0_30px_rgba(255,42,109,0.5)]"
+                  className="w-16 h-16 rounded-full bg-flownex-pink text-white hover:bg-flownex-pink-light active:scale-95 transition-[background-color,transform] duration-200 flex items-center justify-center mb-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-flownex-black"
                 >
-                  <Mic className="w-6 h-6 transition-transform group-hover/btn:scale-110" />
+                  <Mic className="w-6 h-6" />
                 </button>
                 <h3 className="font-body font-bold text-sm uppercase tracking-wider mb-2">SPEAK YOUR PROBLEM</h3>
-                <p className="font-body text-xs text-flownex-white/50 max-w-xs">
-                  Save time typing. Say what you&apos;re struggling with and we&apos;ll write it out below for you to check.
+                <p className="font-body text-sm text-flownex-white/60 max-w-xs">
+                  Save time typing. Just record what you&apos;re struggling with, then submit.
                 </p>
+                {micError && (
+                  <p role="alert" className="mt-4 flex items-start gap-2 text-left font-body text-sm text-red-400 max-w-sm">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{micError}</span>
+                  </p>
+                )}
               </div>
             )}
 
             {isRecording && (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <div className="flex items-center gap-1 mb-8 h-12">
-                  {[...Array(9)].map((_, i) => (
-                    <div 
-                      key={i} 
-                      className="w-1.5 bg-flownex-pink rounded-full animate-pulse"
-                      style={{ 
-                        height: `${Math.max(20, Math.random() * 100)}%`,
-                        animationDelay: `${i * 0.1}s`,
-                        animationDuration: '0.5s'
-                      }}
+              <div className="flex flex-col items-center text-center">
+                <div className="flex items-center gap-2 mb-5" role="status">
+                  <span className="w-2 h-2 rounded-full bg-flownex-pink animate-pulse" aria-hidden="true" />
+                  <span className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/70">Recording</span>
+                  <span className="font-body text-sm tabular-nums text-flownex-white">{formatTime(recordingTime)}</span>
+                </div>
+                <div className="flex items-center justify-center gap-[3px] h-14 w-full max-w-sm mb-6" aria-hidden="true">
+                  {Array.from({ length: METER_BARS }, (_, i) => (
+                    <span
+                      key={i}
+                      ref={(el) => { meterBarsRef.current[i] = el; }}
+                      className="flex-1 max-w-[6px] h-full rounded-full bg-flownex-pink transition-transform duration-75"
+                      style={{ transform: 'scaleY(0.08)' }}
                     />
                   ))}
                 </div>
-                
-                <div className="font-mono text-3xl font-bold tracking-widest text-flownex-pink mb-6">
-                  {formatTime(recordingTime)}
-                </div>
-                
                 <button
                   type="button"
                   onClick={stopRecording}
-                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-flownex-white/10 hover:bg-white hover:text-black transition-all duration-300 font-body text-xs font-bold uppercase tracking-wider"
+                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-white text-black hover:bg-flownex-off-white transition-colors duration-200 font-body text-xs font-bold uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-flownex-pink focus-visible:ring-offset-2 focus-visible:ring-offset-flownex-black"
                 >
-                  <Square className="w-4 h-4" />
+                  <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                   <span>STOP RECORDING</span>
                 </button>
               </div>
             )}
 
             {audioUrl && !isRecording && (
-              <div className="flex flex-col py-4">
-                <div className="flex items-center justify-between bg-flownex-black/50 rounded-full p-2 border border-flownex-white/10 mb-6">
-                  <button
-                    type="button"
-                    onClick={togglePlayback}
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={togglePlayback}
                   aria-label={isPlaying ? "Pause voice note" : "Play voice note"}
-                    className="w-10 h-10 rounded-full bg-flownex-pink flex items-center justify-center hover:bg-flownex-pink-light transition-colors shrink-0"
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4 text-white" /> : <Play className="w-4 h-4 text-white ml-0.5" />}
-                  </button>
-                  
-                  <div className="flex-1 px-4 font-mono text-sm text-flownex-white/70 flex items-center gap-4">
-                    <div className="h-1 flex-1 bg-flownex-white/10 rounded-full overflow-hidden relative">
-                      <div className="absolute top-0 left-0 h-full bg-flownex-pink w-full origin-left" style={{ transform: isPlaying ? 'scaleX(1)' : 'scaleX(0)', transition: 'transform 10s linear' }}></div>
-                    </div>
-                    {formatTime(recordingTime)}
-                  </div>
+                  className="w-11 h-11 rounded-full bg-flownex-pink text-white flex items-center justify-center hover:bg-flownex-pink-light transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-flownex-black"
+                >
+                  {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 ml-0.5 fill-current" />}
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={deleteRecording}
-                  aria-label="Delete voice note"
-                    className="w-10 h-10 rounded-full hover:bg-flownex-white/10 flex items-center justify-center transition-colors shrink-0 text-flownex-white/50 hover:text-red-400"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div className="flex-1 min-w-0">
+                  <p className="font-body text-sm font-bold text-flownex-white mb-2">Your voice note</p>
+                  <div className="flex items-center gap-3">
+                    <div className="h-1 flex-1 rounded-full bg-flownex-white/10 overflow-hidden">
+                      <div
+                        className="h-full w-full rounded-full bg-flownex-pink origin-left"
+                        style={{ transform: `scaleX(${recordingTime ? Math.min(1, playedSeconds / recordingTime) : 0})` }}
+                      />
+                    </div>
+                    <span className="shrink-0 font-body text-xs tabular-nums text-flownex-white/60">
+                      {formatTime(playedSeconds)} / {formatTime(Math.max(1, recordingTime))}
+                    </span>
+                  </div>
                 </div>
-                <audio ref={audioPlayerRef} src={audioUrl} className="hidden" />
+
+                <button
+                  type="button"
+                  onClick={deleteRecording}
+                  aria-label="Record again"
+                  className="shrink-0 flex items-center gap-2 h-11 px-3 sm:px-4 rounded-full border border-flownex-white/15 text-flownex-white/70 hover:text-flownex-white hover:border-flownex-white/40 transition-colors font-body text-xs font-bold uppercase tracking-wider focus:outline-none focus-visible:ring-2 focus-visible:ring-flownex-pink"
+                >
+                  <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Re-record</span>
+                </button>
+                <audio
+                  ref={audioPlayerRef}
+                  src={audioUrl}
+                  className="hidden"
+                  onPlay={() => setIsPlaying(true)}
+                  onPause={() => setIsPlaying(false)}
+                  onTimeUpdate={(e) => setPlayedSeconds(e.currentTarget.currentTime)}
+                  onEnded={() => { setIsPlaying(false); setPlayedSeconds(0); }}
+                />
               </div>
             )}
           </div>
+          )}
 
-          <div className="flex flex-col gap-2 pt-4">
+          {problemMode === 'text' && (
+          <div className="flex flex-col gap-2">
             <label htmlFor="schedule-problem" className="font-body text-xs font-bold uppercase tracking-wider text-flownex-white/60">
-              {audioUrl ? "YOUR PROBLEM (EDIT IF NEEDED)" : "OR TYPE IT OUT"}
+              DESCRIBE YOUR PROBLEM
             </label>
-            {transcribeStatus === 'transcribing' && (
-              <div role="status" className="flex items-center gap-2 text-flownex-white/70 font-body text-sm">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Turning your voice note into text...</span>
-              </div>
-            )}
-            {transcribeStatus === 'failed' && (
-              <div role="status" className="flex items-start gap-2 text-flownex-white/70 font-body text-sm">
-                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                <span>We couldn&apos;t turn it into text, but your voice note is attached. Add anything you like below.</span>
-              </div>
-            )}
             <textarea 
               id="schedule-problem"
               name="problem"
               value={formData.problem}
               onChange={handleInputChange}
               rows={4}
-              required={availabilityStatus === 'available' && !audioUrl}
-              className="bg-flownex-white/5 border border-flownex-white/10 p-4 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-xl resize-none"
+              required
+              className="bg-flownex-white/5 border border-flownex-white/10 p-4 font-body text-lg text-flownex-white focus:outline-none focus:border-flownex-pink transition-colors rounded-xl resize-none placeholder:text-flownex-white/40"
               placeholder="Tell us about the processes that are slowing you down..."
             />
           </div>
+          )}
         </section>
 
         {/* Submit */}
-        <div className={`form-section pt-8 border-t border-flownex-white/10 flex flex-col-reverse items-stretch gap-6 sm:flex-row sm:items-center sm:justify-between transition-opacity duration-500 ${availabilityStatus === 'available' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
-          <p className="font-body text-xs text-flownex-white/40 max-w-xs">
+        <div className="pt-8 border-t border-flownex-white/10 flex flex-col-reverse items-stretch gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-body text-xs text-flownex-white/50 max-w-xs">
             By submitting this form, you agree to our{" "}
-            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-flownex-white/70 pointer-events-auto">
+            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-flownex-white/80">
               privacy policy
             </a>.
           </p>
@@ -650,6 +687,8 @@ export default function ScheduleForm() {
             )}
           </button>
         </div>
+        </div>
+        )}
         
         {status === 'error' && errorMsg !== "That time was just taken." && (
           <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 font-body text-sm text-center flex items-center justify-center gap-2">

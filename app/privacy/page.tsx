@@ -43,9 +43,9 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
           <li>what you tell us about your business or problem, typed or as an optional voice recording.</li>
         </ul>
         <p>
-          If you record a voice note, we turn it into text on our own servers so you can check and edit it before you
-          submit. No outside transcription service is used. If you don&apos;t submit the form, we don&apos;t keep the
-          recording or the text.
+          If you send a voice note, we turn it into text on our own servers after you submit, so our team can read it
+          before the call. No outside transcription service is used. If you don&apos;t submit the form, nothing you
+          recorded or typed is sent to us.
         </p>
         <p>
           Like most websites, our servers also process technical information such as your IP address and browser
@@ -102,13 +102,15 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
     body: (
       <>
         <p>
-          We keep your information on infrastructure we control. Booking details and voice recordings are stored on our
-          own servers. Calendar events and video calls run on our self-hosted workspace, and booking emails are sent
-          from our company mailbox.
+          Booking details and voice recordings are stored on our own servers. Calendar events, video calls and voice
+          recordings are kept on our self-hosted workspace, and booking emails are sent from our company mailbox. We also
+          keep a record of each booking (your name, email, chosen time, what you told us or its transcript, and a private
+          link to your voice note) in a Google Sheets spreadsheet that only our team can access.
         </p>
         <p>
           These systems run on servers and email services provided by Hostinger, who process data on our behalf under
-          their own security and confidentiality commitments. Website analytics are processed by Google (see
+          their own security and confidentiality commitments. The booking spreadsheet is stored by Google LLC, which may
+          process it outside your country. Website analytics are also processed by Google (see
           &quot;Cookies and analytics&quot; above). If you contact us through WhatsApp, WhatsApp&apos;s own privacy policy
           also applies to those messages.
         </p>

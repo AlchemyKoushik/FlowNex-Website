@@ -83,7 +83,7 @@ function isValidTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
-export function normalizeMimeType(value: string): string {
+function normalizeMimeType(value: string): string {
   return value.toLowerCase().replace(/\s+/g, "");
 }
 

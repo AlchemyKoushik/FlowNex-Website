@@ -1,5 +1,6 @@
 import { submitMeetingRequestToN8n } from "./n8n";
 import { saveVoiceRecording } from "./audio";
+import { logLeadInBackground } from "./lead-log";
 import { getLeadByIdempotencyKey, reserveLeadId, saveLead, trace } from "./storage";
 import { FlowNexLead, MeetingRequestAcceptedResponse, MeetingRequestErrorResponse } from "./types";
 import { ValidMeetingRequest } from "./validation";
@@ -103,6 +104,7 @@ export async function processMeetingRequest(request: ValidMeetingRequest): Promi
   lead.trace.push(trace("n8n_final_submission_completed"));
   lead.updatedAt = new Date().toISOString();
   await saveLead(lead);
+  logLeadInBackground(request, { meetingLink: lead.meetingLink, invitationStatus: lead.invitationStatus });
 
   return {
     success: true,
